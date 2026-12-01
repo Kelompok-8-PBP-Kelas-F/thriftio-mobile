@@ -1,30 +1,25 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:thriftio_mobile/main.dart';
+import 'package:thriftio_mobile/app/app.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('semua tab modul bisa dibuka', (tester) async {
     await tester.pumpWidget(const ThriftioApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    for (final label in ['Event', 'Berita', 'Forum', 'Outfit', 'Marketplace']) {
+      await tester.tap(find.widgetWithText(NavigationDestination, label));
+      await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      expect(tester.takeException(), isNull, reason: label);
+    }
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('ikon orang membuka halaman Profil', (tester) async {
+    await tester.pumpWidget(const ThriftioApp());
+
+    await tester.tap(find.byTooltip('Profil'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, 'Profil'), findsOneWidget);
   });
 }
