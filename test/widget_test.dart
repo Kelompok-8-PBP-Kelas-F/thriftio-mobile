@@ -3,10 +3,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:thriftio_mobile/app/app.dart';
 
 void main() {
+  testWidgets('landing page Beranda tampil dengan konten placeholder', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ThriftioApp());
+
+    expect(find.text('Thrift.io'), findsWidgets);
+    expect(find.text('Pilihan & New Arrivals'), findsOneWidget);
+    expect(find.text('Trucker Jacket Denim'), findsOneWidget);
+  });
+
+  testWidgets('toggle dark mode berpindah antara Mode Gelap dan Mode Terang', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ThriftioApp());
+
+    final darkToggle = find.byTooltip('Mode Gelap').first;
+    await tester.tap(darkToggle);
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Mode Terang'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Mode Terang').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Mode Gelap'), findsWidgets);
+  });
+
   testWidgets('semua tab modul bisa dibuka', (tester) async {
     await tester.pumpWidget(const ThriftioApp());
 
-    for (final label in ['Event', 'Berita', 'Forum', 'Outfit', 'Marketplace']) {
+    for (final label in [
+      'Pasar',
+      'Event',
+      'Berita',
+      'Forum',
+      'Outfit',
+      'Beranda',
+    ]) {
       await tester.tap(find.widgetWithText(NavigationDestination, label));
       await tester.pumpAndSettle();
 
@@ -17,7 +51,7 @@ void main() {
   testWidgets('ikon orang membuka halaman Profil', (tester) async {
     await tester.pumpWidget(const ThriftioApp());
 
-    await tester.tap(find.byTooltip('Profil'));
+    await tester.tap(find.byTooltip('Profil').first);
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(AppBar, 'Profil'), findsOneWidget);
