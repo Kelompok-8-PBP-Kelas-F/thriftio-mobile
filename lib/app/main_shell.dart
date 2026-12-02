@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/community/pages/community_page.dart';
 import 'package:thriftio_mobile/features/event/pages/event_page.dart';
-import 'package:thriftio_mobile/features/forum/pages/forum_page.dart';
 import 'package:thriftio_mobile/features/home/pages/home_page.dart';
 import 'package:thriftio_mobile/features/marketplace/pages/marketplace_page.dart';
-import 'package:thriftio_mobile/features/news/pages/news_page.dart';
 import 'package:thriftio_mobile/features/outfit_builder/pages/outfit_builder_page.dart';
 
 enum MainTab {
   home('Beranda', Icons.home_outlined, Icons.home_rounded),
   marketplace('Pasar', Icons.storefront_outlined, Icons.storefront_rounded),
   event('Event', Icons.event_outlined, Icons.event_rounded),
-  news('Berita', Icons.article_outlined, Icons.article_rounded),
-  forum('Forum', Icons.forum_outlined, Icons.forum_rounded),
+  community('Komunitas', Icons.forum_outlined, Icons.forum_rounded),
   outfit('Outfit', Icons.checkroom_outlined, Icons.checkroom_rounded);
 
   const MainTab(this.label, this.icon, this.selectedIcon);
@@ -31,9 +29,17 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = MainTab.home.index;
+  CommunitySection _communitySection = CommunitySection.forum;
 
   void _selectTab(MainTab tab) {
     setState(() => _selectedIndex = tab.index);
+  }
+
+  void _openCommunitySection(CommunitySection section) {
+    setState(() {
+      _selectedIndex = MainTab.community.index;
+      _communitySection = section;
+    });
   }
 
   @override
@@ -44,13 +50,16 @@ class _MainShellState extends State<MainShell> {
       HomePage(
         onNavigateToMarketplace: () => _selectTab(MainTab.marketplace),
         onNavigateToEvent: () => _selectTab(MainTab.event),
-        onNavigateToForum: () => _selectTab(MainTab.forum),
+        onNavigateToForum: () => _openCommunitySection(CommunitySection.forum),
         onNavigateToOutfit: () => _selectTab(MainTab.outfit),
       ),
       const MarketplacePage(),
       const EventPage(),
-      const NewsPage(),
-      const ForumPage(),
+      CommunityPage(
+        selectedSection: _communitySection,
+        onSectionChanged: (section) =>
+            setState(() => _communitySection = section),
+      ),
       const OutfitBuilderPage(),
     ];
 
