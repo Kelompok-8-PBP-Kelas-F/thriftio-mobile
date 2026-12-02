@@ -1,47 +1,98 @@
-# Thrift.io - Mobile
+# Thrift.io — Mobile
+
+## Anggota Kelompok
+
+| No | Nama | NPM |
+| :-: | :--- | :--- |
+| 1 | Luthfi Ahmad Fadhlan | 2506617203 |
+| 2 | Maulana Farrel Arvindra | 2506552802 |
+| 3 | Muhammad Nabil Hariri | 2506602302 |
+| 4 | Marclay Ardell Taufiqurrachman Harahap | 2506621024 |
+| 5 | Razan Alif Azhima | 2506632942 |
+
+---
 
 ## Deskripsi Aplikasi
-**Thrift.io** adalah sebuah aplikasi *mobile* berbasis Flutter yang mengusung tema *slow fashion* dan *conscious shopping*. Aplikasi ini berfokus pada ekosistem *thrifting* (pasar barang bekas layak pakai) untuk mengurangi limbah *fashion* dan mempromosikan gaya hidup berkelanjutan. Selain berfungsi sebagai *marketplace* barang *preloved*, aplikasi ini juga menjadi pusat komunitas bagi para pecinta mode melalui fitur pencarian acara, berita terbaru, forum diskusi, hingga alat pengonsep pakaian (*outfit builder*).
 
-## Anggota Tim
-- **Luthfi Ahmad Fadhlan / 2506617203** 
-- **Maulana Farrel Arvindra / 2506552802** 
-- **Muhammad Nabil Hariri / 2506602302**
-- **Marclay Ardell Taufiqurrachman Harahap / 2506621024**
-- **Razan Alif Azhima / 2506632942** 
+**Thrift.io** adalah aplikasi *mobile* berbasis Flutter yang mengusung konsep *slow fashion* dan *conscious shopping*. Aplikasi ini berfokus pada ekosistem *thrifting* (pasar barang *preloved* layak pakai) untuk mengurangi limbah *fashion* dan mendorong gaya hidup berkelanjutan.
+
+Selain berfungsi sebagai *marketplace* jual-beli barang *preloved*, Thrift.io juga menjadi ruang komunitas bagi pecinta mode melalui fitur pencarian acara *thrifting* terdekat, pusat komunitas yang menggabungkan berita mode dan forum diskusi, serta kanvas *outfit builder* untuk memadupadankan pakaian dari foto.
+
+---
+
+## Tautan Desain Figma
+
+- **Desain UI/UX Mobile App (Figma):** [Thrift.io — Mobile App Screens](https://www.figma.com/design/H6BsfK1mgTE7RZRbtNPSYi/Thrift.io?node-id=498-107)
+
+---
+
+## Daftar Modul & Pembagian Kerja
+
+| No | Modul | Penanggung Jawab (PIC) | Deskripsi Singkat |
+| :-: | :--- | :--- | :--- |
+| 1 | **Autentikasi & Profil Pengguna** | Marclay Ardell Taufiqurrachman Harahap | Registrasi, login, logout, serta manajemen profil pengguna yang terintegrasi dengan sesi Django. |
+| 2 | **Preloved Items Marketplace** | Muhammad Nabil Hariri *(Seller)* & Luthfi Ahmad Fadhlan *(Buyer)* | CRUD daftar barang *preloved*, pencarian, filter kategori, wishlist, pengelolaan toko penjual, dan alur transaksi/keranjang belanja. |
+| 3 | **Fashion/Thrifting Event Near You** | Razan Alif Azhima | Pemetaan interaktif dan daftar acara *fashion* (bazar, pameran, *swap meet*) di sekitar pengguna. |
+| 4 | **Fashion News** *(Tab Komunitas)* | Marclay Ardell Taufiqurrachman Harahap | Agregasi dan kurasi artikel atau berita terbaru seputar *slow fashion* dan tren mode. |
+| 5 | **Fashion Forum** *(Tab Komunitas)* | Maulana Farrel Arvindra | Wadah diskusi komunitas untuk berbagi tips *styling*, perawatan pakaian, dan diskusi *sustainable fashion*. |
+| 6 | **Outfit Builder from Photos** | Razan Alif Azhima | Fitur interaktif untuk mengunggah foto pakaian dari galeri/kamera, menghapus latar belakang, dan memadupadankan (*mix and match*) pakaian di kanvas virtual. |
+
+> **Catatan Navigasi:** Pada aplikasi *mobile*, modul **Fashion Forum** dan **Fashion News** digabungkan di dalam satu tab navigasi **Komunitas** dengan pemilih sub-bagian (*Forum* / *Berita*), sementara implementasi kode masing-masing tetap terpisah pada folder fiturnya.
+
+---
+
+## Peran / Aktor Pengguna Aplikasi
+
+1. **Guest (Pengunjung Belum Login)**
+   - Dapat melihat halaman beranda, membaca artikel berita *fashion*, menelusuri daftar dan peta acara *thrifting*, melihat katalog *marketplace*, serta membaca diskusi publik di forum.
+   - Tidak dapat melakukan aksi yang memodifikasi data (seperti menjual barang, membuat *thread*/komentar, atau menyimpan wishlist/outfit) sebelum masuk ke akun.
+2. **Registered User (Pembeli & Penjual)**
+   - Memiliki seluruh akses *Guest*, ditambah akses penuh untuk mengelola profil, menjual dan mengelola barang *preloved* di toko sendiri, menyimpan *wishlist* / melakukan pembelian, membuat *thread* dan balasan di forum, mendaftar/menyimpan acara, serta menggunakan fitur *Outfit Builder*.
+3. **Admin / Moderator**
+   - Memiliki hak akses untuk mengelola data pengguna, meninjau atau menghapus *listing* barang yang melanggar aturan, mengelola kurasi artikel berita, serta memoderasi konten pada forum diskusi.
+
+---
 
 ## Arsitektur & Teknologi
-Aplikasi *mobile* ini dikembangkan menggunakan tumpukan teknologi lintas platform (*cross-platform*) yang terhubung dengan *backend* web dari Proyek Tengah Semester (PTS):
-- **Frontend / Mobile Framework:** Flutter (Dart) dengan penerapan Material Design 3 dan manajemen *state* menggunakan `Provider`.
-- **Networking & Session Management:** `pbp_django_auth` dan `http` untuk komunikasi RESTful API dan persistensi *cookies* autentikasi pengguna.
+
+- **Frontend / Mobile Framework:** Flutter (Dart) dengan Material Design 3 dan manajemen *state* menggunakan `Provider`.
+- **Networking & Session Management:** `pbp_django_auth` (`CookieRequest`) dan `http` untuk komunikasi RESTful API serta persistensi *session cookie*.
 - **Backend & Web Service:** Django & Django REST Framework (DRF) yang di-*deploy* pada **PWS (Pacil Web Service)** sebagai penyedia *endpoint* JSON.
-- **Database:** SQLite / PostgreSQL (terpusat pada *backend* Django di PWS sehingga data tersinkronisasi antara versi web dan *mobile*).
-- **Integrasi Pihak Ketiga (Flutter Packages & Public API):**
+- **Database:** SQLite / PostgreSQL terpusat pada *backend* Django di PWS.
+- **Integrasi Pihak Ketiga:**
   - `flutter_map` / OpenStreetMap API untuk pemetaan lokasi acara *thrifting*.
   - `image_picker` & Poof.bg API untuk unggah foto dan penghapusan latar belakang (*background removal*) pada modul *Outfit Builder*.
   - NewsAPI / *endpoint* kurasi berita *fashion* untuk modul *Fashion News*.
 
-## Fitur Utama & Daftar Modul Rencana
+---
 
-1. **Modul Autentikasi & Profil Pengguna (Marclay Ardell Taufiqurrachman Harahap)**
-   - Registrasi, login, logout, dan manajemen profil pengguna yang terintegrasi dengan sesi Django.
-2. **Modul Preloved Items Marketplace (Muhammad Nabil Hariri (Seller) & Luthfi Ahmad Fadhlan (Buyer))**
-   - CRUD (*Create, Read, Update, Delete*) daftar barang *preloved*.
-   - Pencarian, filter kategori, dan sistem transaksi/keranjang belanja.
-3. **Modul Fashion/Thrifting Event Near You (Razan Alif Azhima)**
-   - Pemetaan interaktif dan daftar acara *fashion* (bazaar, pameran, *swap meet*) di sekitar pengguna.
-4. **Modul Fashion News (Marclay Ardell Taufiqurrachman Harahap)**
-   - Agregasi dan kurasi artikel atau berita terbaru seputar *slow fashion* dan tren mode.
-5. **Modul Fashion Forum (Maulana Farrel Arvindra)**
-   - Wadah diskusi komunitas untuk berbagi tips *styling*, perawatan baju, dan diskusi *sustainable fashion*.
-6. **Modul Outfit Builder from Photos (Razan Alif Azhima)**
-   - Fitur interaktif di mana pengguna dapat mengunggah foto pakaian dari galeri/kamera, menghapus latar belakangnya, dan memadupadankan (*mix and match*) pakaian di atas kanvas virtual.
+## Alur Pengintegrasian Data (Mobile Flutter ↔ Web PWS via Django REST Framework)
 
-## Peran Pengguna (User Roles)
-Aplikasi ini mendukung beberapa tingkatan akses pengguna:
-1. **Guest (Pengunjung Belum Login):** Dapat melihat artikel berita, daftar acara di peta, serta melihat-lihat katalog *marketplace* dan membaca forum diskusi publik.
-2. **Registered User (Pembeli & Penjual):** Memiliki akses penuh untuk menjual barang *preloved*, membeli barang, berpartisipasi (membuat *thread*/komentar) di forum, menyimpan acara, dan menggunakan fitur *outfit builder*.
-3. **Admin/Moderator:** Memiliki hak akses untuk mengelola pengguna, menyetujui/menghapus *listing* barang yang melanggar aturan, mengelola artikel berita, serta memoderasi forum.
+Aplikasi *mobile* Flutter dan situs web dari Proyek Tengah Semester (PTS) terhubung ke satu *backend* dan basis data yang sama di **PWS (Pacil Web Service)**, sehingga seluruh data tetap tersinkronisasi secara langsung antarplatform (*single source of truth*).
 
-## Alur Pengintegrasian Data (Flutter & PWS via Django)
-...
+```text
+[Aplikasi Mobile (Flutter)]
+        │  HTTP Request (JSON / Multipart + Session Cookie via CookieRequest)
+        ▼
+[Web Service Django REST Framework di PWS]
+        │  Validasi Auth/Role & Serialisasi Data (DRF Serializer)
+        ▼
+[Database Terpusat PWS (SQLite / PostgreSQL)]
+        ▲
+        │  Query & Render Halaman Web (PTS)
+[Situs Web Thrift.io di PWS]
+```
+
+Tahapan alur integrasinya adalah sebagai berikut:
+
+1. **Autentikasi & Persistensi Sesi**
+   - Pengguna melakukan login atau registrasi dari aplikasi Flutter dengan mengirim kredensial ke *endpoint* autentikasi Django di PWS melalui `CookieRequest` (`pbp_django_auth`).
+   - Django memverifikasi akun dan mengembalikan *session cookie* serta informasi peran pengguna (*Registered User* / *Admin*). `CookieRequest` menyimpan *cookie* tersebut sehingga status login tetap terjaga selama sesi aplikasi berjalan.
+2. **Pengambilan Data (*Read* — `GET`)**
+   - Saat pengguna membuka modul (misalnya katalog *Marketplace*, daftar *Event*, artikel *Fashion News*, *thread* *Forum*, atau *Profil*), Flutter mengirim permintaan `GET` ke *endpoint* JSON yang disediakan Django REST Framework di PWS.
+   - DRF mengambil data dari basis data PWS, mengubahnya ke format JSON melalui *Serializer*, lalu mengirimkannya kembali ke Flutter untuk di-*parsing* menjadi objek model Dart dan dirender ke antarmuka.
+3. **Pembuatan, Pembaruan, dan Penghapusan Data (*Create, Update, Delete* — `POST`, `PUT`/`PATCH`, `DELETE`)**
+   - Ketika pengguna melakukan perubahan data (seperti menambah/mengedit/menghapus produk, membuat *thread* atau komentar forum, menyimpan *wishlist*/acara, atau menyimpan komposisi *outfit*), Flutter mengirim *payload* JSON (atau *multipart form data* untuk gambar) beserta *session cookie* ke *endpoint* DRF terkait.
+   - DRF memeriksa autentikasi dan hak akses sesuai peran pengguna, memvalidasi input melalui *Serializer*, lalu menulis perubahan ke basis data terpusat di PWS dan mengembalikan status keberhasilan beserta data terbaru dalam format JSON.
+4. **Sinkronisasi Web & Mobile**
+   - Karena situs web PTS dan aplikasi *mobile* membaca serta menulis ke basis data PWS yang sama melalui Django, setiap perubahan yang dilakukan di aplikasi *mobile* (misalnya produk baru, komentar forum, atau perubahan profil) akan langsung muncul di situs web PWS, begitu pula sebaliknya.
