@@ -36,8 +36,7 @@ void main() {
     for (final label in [
       'Pasar',
       'Event',
-      'Berita',
-      'Forum',
+      'Komunitas',
       'Outfit',
       'Beranda',
     ]) {
@@ -46,6 +45,27 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: label);
     }
+  });
+
+  testWidgets('tab Komunitas bisa berpindah antara Forum dan Berita', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ThriftioApp());
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Komunitas'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, 'Komunitas'), findsOneWidget);
+    expect(find.text('Forum'), findsOneWidget);
+    expect(find.text('Berita'), findsOneWidget);
+
+    await tester.tap(find.text('Berita'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Forum'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('ikon orang membuka halaman Profil', (tester) async {
