@@ -20,8 +20,10 @@ Selain berfungsi sebagai *marketplace* jual-beli barang *preloved*, Thrift.io ju
 
 ---
 
-## Tautan Desain Figma
+## Tautan Penting
 
+- **Backend Django / Web PTS (PWS):** https://luthfi-ahmad51-thriftio.pws.cs.ui.ac.id/
+- **Repository Backend Django (PTS):** https://github.com/Kelompok-8-PBP-Kelas-F/pbp-kel-8
 - **Desain UI/UX Mobile App (Figma):** [Thrift.io — Mobile App Screens](https://www.figma.com/design/H6BsfK1mgTE7RZRbtNPSYi/Thrift.io?node-id=498-107)
 
 ---
