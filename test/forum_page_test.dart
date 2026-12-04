@@ -130,4 +130,135 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('ForumPage mendukung CRUD thread (buat, edit, hapus)', (
+    tester,
+  ) async {
+    final posts = samplePostsJson
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    final mockClient = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == '/api/v1/forum/posts/') {
+        return http.Response(
+          jsonEncode(posts),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.method == 'POST' && request.url.path == '/api/v1/forum/posts/') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final created = {
+          'id': '99999999-0000-4000-8000-000000000003',
+          'detail_url': '/forum/99999999-0000-4000-8000-000000000003/',
+          'author_username': 'farrel_arv',
+          'title': body['title'],
+          'content': body['content'],
+          'category': body['category'],
+          'category_code': body['category'],
+          'image_url': body['image_url'],
+          'image_caption': body['image_caption'],
+          'image_count': 0,
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+          'total_likes': 0,
+          'total_comments': 0,
+          'is_liked': false,
+        };
+        posts.insert(0, created);
+        return http.Response(
+          jsonEncode(created),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.method == 'PATCH' &&
+          request.url.path ==
+              '/api/v1/forum/posts/99999999-0000-4000-8000-000000000003/') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final target = posts.firstWhere(
+          (p) => p['id'] == '99999999-0000-4000-8000-000000000003',
+        );
+        target['title'] = body['title'];
+        target['content'] = body['content'];
+        target['category_code'] = body['category'];
+        return http.Response(
+          jsonEncode(target),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.method == 'DELETE' &&
+          request.url.path ==
+              '/api/v1/forum/posts/99999999-0000-4000-8000-000000000003/') {
+        posts.removeWhere(
+          (p) => p['id'] == '99999999-0000-4000-8000-000000000003',
+        );
+        return http.Response('', 204);
+      }
+
+      return http.Response('Not Found', 404);
+    });
+
+    final service = ForumService(client: mockClient, authToken: 'test-token');
+
+    await tester.pumpWidget(buildTestApp(service));
+    await tester.pumpAndSettle();
+
+    // 1. CREATE
+    await tester.tap(find.text('Buat Thread'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Rekomendasi Thrift Shop Bandung',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Ada yang punya rekomendasi tempat thrift murah di Bandung?',
+    );
+    await tester.ensureVisible(find.text('Publikasikan Thread'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Publikasikan Thread'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rekomendasi Thrift Shop Bandung'), findsOneWidget);
+
+    // 2. UPDATE
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Aksi Thread').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit Thread'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Rekomendasi Thrift Shop Bandung & Cimahi',
+    );
+    await tester.ensureVisible(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Rekomendasi Thrift Shop Bandung & Cimahi'),
+      findsOneWidget,
+    );
+
+    // 3. DELETE
+    await tester.tap(find.byTooltip('Aksi Thread').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus Thread'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hapus Thread?'), findsOneWidget);
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rekomendasi Thrift Shop Bandung & Cimahi'), findsNothing);
+  });
 }
