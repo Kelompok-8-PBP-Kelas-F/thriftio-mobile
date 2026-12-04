@@ -32,12 +32,12 @@ class CommunityPage extends StatelessWidget {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: c.surfaceAlt,
-                borderRadius: BorderRadius.circular(12),
+                color: c.surface,
+                borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: c.border, width: 1.5),
               ),
               child: Row(
@@ -84,32 +84,23 @@ class _SectionSwitchButton extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 9),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? c.mustard : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(999),
             border: selected
                 ? Border.all(color: c.border, width: 1.5)
                 : Border.all(color: Colors.transparent, width: 1.5),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: c.shadow,
-                      offset: const Offset(1.5, 1.5),
-                      blurRadius: 0,
-                    ),
-                  ]
-                : null,
           ),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: 13,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               color: selected ? AppColors.ink : c.textSecondary,
             ),

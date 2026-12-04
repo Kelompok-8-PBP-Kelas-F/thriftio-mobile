@@ -1,10 +1,245 @@
 import 'package:flutter/material.dart';
+import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/forum/models/forum_post.dart';
+import 'package:thriftio_mobile/features/forum/services/forum_service.dart';
+import 'package:thriftio_mobile/features/forum/widgets/forum_post_card.dart';
+import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
 
-class ForumPage extends StatelessWidget {
-  const ForumPage({super.key});
+class ForumPage extends StatefulWidget {
+  const ForumPage({super.key, this.service});
+
+  final ForumService? service;
+
+  @override
+  State<ForumPage> createState() => _ForumPageState();
+}
+
+class _ForumPageState extends State<ForumPage> {
+  late final ForumService _service;
+  late final bool _ownsService;
+
+  ForumCategoryFilter _selectedCategory = ForumCategoryFilter.all;
+  List<ForumPost> _posts = const [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsService = widget.service == null;
+    _service = widget.service ?? ForumService();
+    _loadPosts();
+  }
+
+  @override
+  void dispose() {
+    if (_ownsService) {
+      _service.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _loadPosts() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final posts = await _service.fetchPosts();
+      if (!mounted) return;
+      setState(() {
+        _posts = posts;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e is ForumServiceException
+            ? e.message
+            : 'Tidak dapat terhubung ke server forum.';
+        _isLoading = false;
+      });
+    }
+  }
+
+  List<ForumPost> get _filteredPosts {
+    final code = _selectedCategory.categoryCode;
+    if (code == null) return _posts;
+    return _posts
+        .where((post) => post.categoryCode == code)
+        .toList(growable: false);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox.expand();
+    return Column(
+      children: [
+        _CategoryChipsBar(
+          selected: _selectedCategory,
+          onSelected: (filter) => setState(() => _selectedCategory = filter),
+        ),
+        const SizedBox(height: 12),
+        Expanded(child: _buildBody(context)),
+      ],
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final c = context.thriftColors;
+
+    if (_isLoading) {
+      return Center(
+        child: CircularProgressIndicator(color: c.hero),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          NeoCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Gagal memuat diskusi forum',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _errorMessage!,
+                  style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                ),
+                const SizedBox(height: 12),
+                NeoButton(
+                  label: 'Coba Lagi',
+                  icon: Icons.refresh_rounded,
+                  compact: true,
+                  onPressed: _loadPosts,
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    final posts = _filteredPosts;
+    if (posts.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _loadPosts,
+        color: c.hero,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            NeoCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Belum ada diskusi',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _selectedCategory == ForumCategoryFilter.all
+                        ? 'Thread forum dari komunitas akan muncul di sini.'
+                        : 'Belum ada thread pada kategori ${_selectedCategory.label}.',
+                    style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadPosts,
+      color: c.hero,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+        itemCount: posts.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 14),
+        itemBuilder: (context, index) => ForumPostCard(post: posts[index]),
+      ),
+    );
+  }
+}
+
+class _CategoryChipsBar extends StatelessWidget {
+  const _CategoryChipsBar({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final ForumCategoryFilter selected;
+  final ValueChanged<ForumCategoryFilter> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.thriftColors;
+
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: ForumCategoryFilter.values.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final filter = ForumCategoryFilter.values[index];
+          final isSelected = filter == selected;
+
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => onSelected(filter),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                constraints: const BoxConstraints(minWidth: 88),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected ? c.hero : c.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: c.border, width: 1.5),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: c.shadow,
+                            offset: const Offset(2, 2),
+                            blurRadius: 0,
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Text(
+                  filter.label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? c.textOnHero : c.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 }
