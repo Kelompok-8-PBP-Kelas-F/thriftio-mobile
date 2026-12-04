@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/forum/models/forum_post.dart';
+import 'package:thriftio_mobile/features/forum/pages/forum_post_form_page.dart';
 import 'package:thriftio_mobile/features/forum/services/forum_service.dart';
 import 'package:thriftio_mobile/features/forum/widgets/forum_post_card.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
@@ -71,16 +72,125 @@ class _ForumPageState extends State<ForumPage> {
         .toList(growable: false);
   }
 
+  Future<void> _openCreateForm() async {
+    final created = await Navigator.of(context).push<ForumPost>(
+      MaterialPageRoute(
+        builder: (_) => ForumPostFormPage(service: _service),
+      ),
+    );
+    if (created == null || !mounted) return;
+    setState(() {
+      _posts = [created, ..._posts];
+    });
+    _showSnackBar('Thread berhasil dibuat.');
+  }
+
+  Future<void> _openEditForm(ForumPost post) async {
+    final updated = await Navigator.of(context).push<ForumPost>(
+      MaterialPageRoute(
+        builder: (_) => ForumPostFormPage(
+          service: _service,
+          initialPost: post,
+        ),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      _posts = [
+        for (final item in _posts) item.id == updated.id ? updated : item,
+      ];
+    });
+    _showSnackBar('Thread berhasil diperbarui.');
+  }
+
+  Future<void> _confirmAndDelete(ForumPost post) async {
+    final c = context.thriftColors;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: c.border, width: 1.5),
+        ),
+        title: Text(
+          'Hapus Thread?',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            color: c.textPrimary,
+          ),
+        ),
+        content: Text(
+          'Thread "${post.title}" akan dihapus secara permanen.',
+          style: TextStyle(color: c.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('Batal', style: TextStyle(color: c.textSecondary)),
+          ),
+          NeoButton(
+            label: 'Hapus',
+            compact: true,
+            variant: NeoButtonVariant.primary,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _service.deletePost(post.id);
+      if (!mounted) return;
+      setState(() {
+        _posts = _posts
+            .where((item) => item.id != post.id)
+            .toList(growable: false);
+      });
+      _showSnackBar('Thread berhasil dihapus.');
+    } catch (e) {
+      if (!mounted) return;
+      final message = e is ForumServiceException
+          ? e.message
+          : 'Gagal menghapus thread forum.';
+      _showSnackBar(message);
+    }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Stack(
       children: [
-        _CategoryChipsBar(
-          selected: _selectedCategory,
-          onSelected: (filter) => setState(() => _selectedCategory = filter),
+        Column(
+          children: [
+            _CategoryChipsBar(
+              selected: _selectedCategory,
+              onSelected: (filter) =>
+                  setState(() => _selectedCategory = filter),
+            ),
+            const SizedBox(height: 12),
+            Expanded(child: _buildBody(context)),
+          ],
         ),
-        const SizedBox(height: 12),
-        Expanded(child: _buildBody(context)),
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: NeoButton(
+            label: 'Buat Thread',
+            icon: Icons.add_rounded,
+            variant: NeoButtonVariant.primary,
+            compact: true,
+            onPressed: _openCreateForm,
+          ),
+        ),
       ],
     );
   }
@@ -170,10 +280,17 @@ class _ForumPageState extends State<ForumPage> {
       color: c.hero,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 84),
         itemCount: posts.length,
         separatorBuilder: (_, _) => const SizedBox(height: 14),
-        itemBuilder: (context, index) => ForumPostCard(post: posts[index]),
+        itemBuilder: (context, index) {
+          final post = posts[index];
+          return ForumPostCard(
+            post: post,
+            onEdit: () => _openEditForm(post),
+            onDelete: () => _confirmAndDelete(post),
+          );
+        },
       ),
     );
   }
