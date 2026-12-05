@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_service.dart';
 import 'package:thriftio_mobile/features/forum/pages/forum_page.dart';
 import 'package:thriftio_mobile/features/forum/services/forum_service.dart';
 
@@ -385,5 +387,93 @@ void main() {
 
     expect(find.text('Balasan Komunitas (1)'), findsOneWidget);
     expect(find.text('Jangan lupa jemur di tempat teduh ya!'), findsNothing);
+  });
+
+  testWidgets('ForumPage membedakan izin Guest, User biasa, dan Superuser', (
+    tester,
+  ) async {
+    ForumService createMockForumService() {
+      final client = MockClient((request) async {
+        return http.Response(
+          jsonEncode(samplePostsJson),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      return ForumService(client: client);
+    }
+
+    Future<AuthController> createLoggedInController({
+      required String username,
+      required bool isSuperuser,
+    }) async {
+      final authClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'token': 'tok-$username',
+            'user': {
+              'id': 1,
+              'username': username,
+              'email': '$username@example.com',
+              'is_superuser': isSuperuser,
+              'is_staff': isSuperuser,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final controller = AuthController(
+        service: AuthService(client: authClient, baseUrl: 'http://test.local'),
+      );
+      await controller.login(username: username, password: 'secret');
+      return controller;
+    }
+
+    // 1. Guest: tidak bisa buat/edit/hapus
+    final guestController = AuthController()..enterGuestMode();
+    await tester.pumpWidget(
+      AuthScope(
+        controller: guestController,
+        child: buildTestApp(createMockForumService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Buat Thread'), findsNothing);
+    expect(find.byTooltip('Aksi Thread'), findsNothing);
+
+    // 2. User biasa (farrel_arv): hanya bisa kelola 1 post miliknya
+    final regularController = await createLoggedInController(
+      username: 'farrel_arv',
+      isSuperuser: false,
+    );
+    await tester.pumpWidget(
+      AuthScope(
+        controller: regularController,
+        child: buildTestApp(createMockForumService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Buat Thread'), findsOneWidget);
+    expect(find.byTooltip('Aksi Thread'), findsOneWidget);
+
+    // 3. Superuser (admin): bisa kelola semua post (2 post)
+    final superuserController = await createLoggedInController(
+      username: 'admin',
+      isSuperuser: true,
+    );
+    await tester.pumpWidget(
+      AuthScope(
+        controller: superuserController,
+        child: buildTestApp(createMockForumService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Buat Thread'), findsOneWidget);
+    expect(find.byTooltip('Aksi Thread'), findsNWidgets(2));
+
+    guestController.dispose();
+    regularController.dispose();
+    superuserController.dispose();
   });
 }

@@ -193,8 +193,23 @@ class _ForumPageState extends State<ForumPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  bool _canCreatePost(AuthController? auth) {
+    if (auth == null) return true;
+    return auth.isAuthenticated;
+  }
+
+  bool _canManagePost(ForumPost post, AuthController? auth) {
+    if (auth == null) return true;
+    final user = auth.user;
+    if (user == null) return false;
+    return user.isSuperuser || user.username == post.authorUsername;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final auth = AuthScope.maybeOf(context);
+    final canCreate = _canCreatePost(auth);
+
     return Stack(
       children: [
         Column(
@@ -205,25 +220,26 @@ class _ForumPageState extends State<ForumPage> {
                   setState(() => _selectedCategory = filter),
             ),
             const SizedBox(height: 12),
-            Expanded(child: _buildBody(context)),
+            Expanded(child: _buildBody(context, auth)),
           ],
         ),
-        Positioned(
-          right: 16,
-          bottom: 16,
-          child: NeoButton(
-            label: 'Buat Thread',
-            icon: Icons.add_rounded,
-            variant: NeoButtonVariant.primary,
-            compact: true,
-            onPressed: _openCreateForm,
+        if (canCreate)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: NeoButton(
+              label: 'Buat Thread',
+              icon: Icons.add_rounded,
+              variant: NeoButtonVariant.primary,
+              compact: true,
+              onPressed: _openCreateForm,
+            ),
           ),
-        ),
       ],
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, AuthController? auth) {
     final c = context.thriftColors;
 
     if (_isLoading) {
@@ -313,11 +329,12 @@ class _ForumPageState extends State<ForumPage> {
         separatorBuilder: (_, _) => const SizedBox(height: 14),
         itemBuilder: (context, index) {
           final post = posts[index];
+          final canManage = _canManagePost(post, auth);
           return ForumPostCard(
             post: post,
             onTap: () => _openDetail(post),
-            onEdit: () => _openEditForm(post),
-            onDelete: () => _confirmAndDelete(post),
+            onEdit: canManage ? () => _openEditForm(post) : null,
+            onDelete: canManage ? () => _confirmAndDelete(post) : null,
           );
         },
       ),
