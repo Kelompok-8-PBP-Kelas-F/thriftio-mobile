@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
 import 'package:thriftio_mobile/features/forum/models/forum_post.dart';
+import 'package:thriftio_mobile/features/forum/pages/forum_post_detail_page.dart';
 import 'package:thriftio_mobile/features/forum/pages/forum_post_form_page.dart';
 import 'package:thriftio_mobile/features/forum/services/forum_service.dart';
 import 'package:thriftio_mobile/features/forum/widgets/forum_post_card.dart';
@@ -28,7 +30,16 @@ class _ForumPageState extends State<ForumPage> {
   void initState() {
     super.initState();
     _ownsService = widget.service == null;
-    _service = widget.service ?? ForumService();
+    _service =
+        widget.service ??
+        ForumService(
+          authTokenProvider: () => mounted
+              ? context
+                    .getInheritedWidgetOfExactType<AuthScope>()
+                    ?.notifier
+                    ?.token
+              : null,
+        );
     _loadPosts();
   }
 
@@ -70,6 +81,23 @@ class _ForumPageState extends State<ForumPage> {
     return _posts
         .where((post) => post.categoryCode == code)
         .toList(growable: false);
+  }
+
+  Future<void> _openDetail(ForumPost post) async {
+    final updated = await Navigator.of(context).push<ForumPost>(
+      MaterialPageRoute(
+        builder: (_) => ForumPostDetailPage(
+          post: post,
+          service: _service,
+        ),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      _posts = [
+        for (final item in _posts) item.id == updated.id ? updated : item,
+      ];
+    });
   }
 
   Future<void> _openCreateForm() async {
@@ -287,6 +315,7 @@ class _ForumPageState extends State<ForumPage> {
           final post = posts[index];
           return ForumPostCard(
             post: post,
+            onTap: () => _openDetail(post),
             onEdit: () => _openEditForm(post),
             onDelete: () => _confirmAndDelete(post),
           );
