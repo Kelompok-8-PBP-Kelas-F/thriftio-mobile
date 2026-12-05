@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:thriftio_mobile/app/api_config.dart';
+import 'package:thriftio_mobile/features/forum/models/forum_comment.dart';
 import 'package:thriftio_mobile/features/forum/models/forum_post.dart';
 
 class ForumService {
@@ -8,27 +10,28 @@ class ForumService {
     http.Client? client,
     String? baseUrl,
     this.authToken,
+    this.authTokenProvider,
   }) : _client = client ?? http.Client(),
-       baseUrl = baseUrl ?? _envBaseUrl;
-
-  static const String defaultBaseUrl =
-      'https://luthfi-ahmad51-thriftio.pws.cs.ui.ac.id';
-
-  static const String _envBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: defaultBaseUrl,
-  );
+       _ownsClient = client == null,
+       _baseUrlOverride = baseUrl;
 
   final http.Client _client;
-  final String baseUrl;
+  final bool _ownsClient;
+  final String? _baseUrlOverride;
   final String? authToken;
+  final String? Function()? authTokenProvider;
+
+  String get baseUrl {
+    final raw = _baseUrlOverride ?? ApiConfig.baseUrl;
+    return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
+  }
 
   Map<String, String> _headers({bool jsonBody = false}) {
     final headers = <String, String>{
       'Accept': 'application/json',
       if (jsonBody) 'Content-Type': 'application/json',
     };
-    final token = authToken?.trim();
+    final token = (authTokenProvider?.call() ?? authToken)?.trim();
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Token $token';
     }
@@ -140,6 +143,99 @@ class ForumService {
     }
   }
 
+  Future<ForumCommentsPageData> fetchComments(
+    String postId, {
+    String sort = 'newest',
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/v1/forum/posts/$postId/comments/')
+        .replace(queryParameters: {'sort': sort});
+    final response = await _client.get(uri, headers: _headers());
+
+    if (response.statusCode != 200) {
+      throw ForumServiceException(
+        _extractErrorMessage(
+          response,
+          'Gagal memuat komentar (HTTP ${response.statusCode}).',
+        ),
+      );
+    }
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const ForumServiceException('Format data komentar tidak valid.');
+    }
+
+    final rawList = decoded['comments'];
+    final comments = rawList is List
+        ? rawList
+            .whereType<Map<String, dynamic>>()
+            .map(ForumComment.fromJson)
+            .toList(growable: false)
+        : const <ForumComment>[];
+    final total = (decoded['total_comments'] as num?)?.toInt() ?? comments.length;
+
+    return ForumCommentsPageData(comments: comments, totalComments: total);
+  }
+
+  Future<CreatedForumCommentResult> createComment(
+    String postId,
+    String content,
+  ) async {
+    final uri = Uri.parse('$baseUrl/api/v1/forum/posts/$postId/comments/');
+    final response = await _client.post(
+      uri,
+      headers: _headers(jsonBody: true),
+      body: jsonEncode({'content': content.trim()}),
+    );
+
+    if (response.statusCode != 201) {
+      throw ForumServiceException(
+        _extractErrorMessage(
+          response,
+          'Gagal mengirim komentar (HTTP ${response.statusCode}).',
+        ),
+      );
+    }
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic> ||
+        decoded['comment'] is! Map<String, dynamic>) {
+      throw const ForumServiceException('Format respons komentar tidak valid.');
+    }
+
+    final comment = ForumComment.fromJson(
+      decoded['comment'] as Map<String, dynamic>,
+    );
+    final total = (decoded['total_comments'] as num?)?.toInt() ?? 0;
+
+    return CreatedForumCommentResult(comment: comment, totalComments: total);
+  }
+
+  Future<int> deleteComment(String commentId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/forum/comments/$commentId/');
+    final response = await _client.delete(uri, headers: _headers());
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      throw ForumServiceException(
+        _extractErrorMessage(
+          response,
+          'Gagal menghapus komentar (HTTP ${response.statusCode}).',
+        ),
+      );
+    }
+
+    if (response.bodyBytes.isEmpty) return 0;
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic> && decoded['total_comments'] is num) {
+        return (decoded['total_comments'] as num).toInt();
+      }
+    } catch (_) {
+      // Ignore non-JSON body on 200/204.
+    }
+    return 0;
+  }
+
   ForumPost _decodePost(http.Response response) {
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
@@ -150,10 +246,10 @@ class ForumService {
 
   String _extractErrorMessage(http.Response response, String fallback) {
     if (response.statusCode == 401) {
-      return 'Silakan login terlebih dahulu untuk mengelola thread forum.';
+      return 'Silakan login terlebih dahulu untuk melakukan aksi ini.';
     }
     if (response.statusCode == 404) {
-      return 'Thread forum tidak ditemukan.';
+      return 'Data forum tidak ditemukan.';
     }
 
     try {
@@ -184,7 +280,9 @@ class ForumService {
   }
 
   void dispose() {
-    _client.close();
+    if (_ownsClient) {
+      _client.close();
+    }
   }
 }
 

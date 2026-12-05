@@ -66,6 +66,36 @@ class ForumPost {
   String get authorHandle =>
       authorUsername.startsWith('@') ? authorUsername : '@$authorUsername';
 
+  ForumPost copyWith({
+    String? title,
+    String? content,
+    String? category,
+    String? categoryCode,
+    String? imageUrl,
+    String? imageCaption,
+    int? totalLikes,
+    int? totalComments,
+    bool? isLiked,
+  }) {
+    return ForumPost(
+      id: id,
+      detailUrl: detailUrl,
+      authorUsername: authorUsername,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      category: category ?? this.category,
+      categoryCode: categoryCode ?? this.categoryCode,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageCaption: imageCaption ?? this.imageCaption,
+      imageCount: imageCount,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      totalLikes: totalLikes ?? this.totalLikes,
+      totalComments: totalComments ?? this.totalComments,
+      isLiked: isLiked ?? this.isLiked,
+    );
+  }
+
   /// Format waktu relatif singkat dalam Bahasa Indonesia.
   String formatRelativeTime({DateTime? now}) {
     final reference = (now ?? DateTime.now()).toUtc();
