@@ -261,4 +261,129 @@ void main() {
 
     expect(find.text('Rekomendasi Thrift Shop Bandung & Cimahi'), findsNothing);
   });
+
+  testWidgets('ForumPostDetailPage mendukung list, tambah, dan hapus komentar', (
+    tester,
+  ) async {
+    const postId = '0f62ac98-ff69-44d4-8d03-0a2ac3823751';
+    final comments = <Map<String, dynamic>>[
+      {
+        'id': 'c-1',
+        'forum_id': postId,
+        'author_username': 'luthfi_f',
+        'content': 'Cuci pakai air dingin saja biar warna awet!',
+        'created_at': DateTime.now()
+            .subtract(const Duration(hours: 1))
+            .toUtc()
+            .toIso8601String(),
+        'created_at_formatted': '05 Dec 2026, 22:00',
+        'is_post_author': false,
+        'can_delete': false,
+      },
+    ];
+
+    final mockClient = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == '/api/v1/forum/posts/') {
+        return http.Response(
+          jsonEncode(samplePostsJson),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.method == 'GET' &&
+          request.url.path == '/api/v1/forum/posts/$postId/comments/') {
+        return http.Response(
+          jsonEncode({
+            'comments': comments,
+            'total_comments': comments.length,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.method == 'POST' &&
+          request.url.path == '/api/v1/forum/posts/$postId/comments/') {
+        expect(request.headers['Authorization'], 'Token test-token');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final created = {
+          'id': 'c-2',
+          'forum_id': postId,
+          'author_username': 'farrel_arv',
+          'content': body['content'],
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+          'created_at_formatted': '05 Dec 2026, 23:00',
+          'is_post_author': false,
+          'can_delete': true,
+        };
+        comments.insert(0, created);
+        return http.Response(
+          jsonEncode({
+            'message': 'Komentar berhasil ditambahkan.',
+            'comment': created,
+            'total_comments': comments.length,
+          }),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.method == 'DELETE' &&
+          request.url.path == '/api/v1/forum/comments/c-2/') {
+        expect(request.headers['Authorization'], 'Token test-token');
+        comments.removeWhere((c) => c['id'] == 'c-2');
+        return http.Response(
+          jsonEncode({
+            'message': 'Komentar berhasil dihapus.',
+            'comment_id': 'c-2',
+            'total_comments': comments.length,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      return http.Response('Not Found', 404);
+    });
+
+    final service = ForumService(client: mockClient, authToken: 'test-token');
+
+    await tester.pumpWidget(buildTestApp(service));
+    await tester.pumpAndSettle();
+
+    // Tap thread card to open Detail Diskusi
+    await tester.tap(
+      find.text('Cara merawat jaket denim vintage agar tidak cepat pudar?'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Detail Diskusi'), findsOneWidget);
+    expect(find.text('Balasan Komunitas (1)'), findsOneWidget);
+    expect(
+      find.text('Cuci pakai air dingin saja biar warna awet!'),
+      findsOneWidget,
+    );
+
+    // Create comment
+    await tester.enterText(
+      find.byType(TextField),
+      'Jangan lupa jemur di tempat teduh ya!',
+    );
+    await tester.tap(find.byTooltip('Kirim Komentar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Balasan Komunitas (2)'), findsOneWidget);
+    expect(find.text('Jangan lupa jemur di tempat teduh ya!'), findsOneWidget);
+
+    // Delete comment
+    await tester.tap(find.byTooltip('Hapus Komentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus Komentar?'), findsOneWidget);
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Balasan Komunitas (1)'), findsOneWidget);
+    expect(find.text('Jangan lupa jemur di tempat teduh ya!'), findsNothing);
+  });
 }
