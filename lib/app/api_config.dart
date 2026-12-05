@@ -21,4 +21,8 @@ abstract final class ApiConfig {
   }
 
   static String get newsEndpoint => '$baseUrl/api/v1/news/';
+  static String get loginEndpoint => '$baseUrl/api/v1/auth/login/';
+  static String get registerEndpoint => '$baseUrl/api/v1/auth/register/';
+  static String get meEndpoint => '$baseUrl/api/v1/auth/me/';
+  static String get logoutEndpoint => '$baseUrl/api/v1/auth/logout/';
 }
