@@ -169,9 +169,16 @@ class NeoPill extends StatelessWidget {
   }
 }
 
-/// Logo mark "t." + "Thrift.io" sesuai desain Figma Mobile App.
+/// Logo resmi Thrift.io (asset dari backend) + wordmark "Thrift.io".
 class ThriftioLogo extends StatelessWidget {
-  const ThriftioLogo({super.key});
+  const ThriftioLogo({
+    super.key,
+    this.iconSize = 34,
+    this.textColor,
+  });
+
+  final double iconSize;
+  final Color? textColor;
 
   @override
   Widget build(BuildContext context) {
@@ -179,24 +186,11 @@ class ThriftioLogo extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: c.hero,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: c.border, width: 1.5),
-          ),
-          child: Text(
-            't.',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: c.textOnHero,
-              height: 1,
-            ),
-          ),
+        Image.asset(
+          'assets/images/logo.png',
+          width: iconSize,
+          height: iconSize,
+          fit: BoxFit.contain,
         ),
         const SizedBox(width: 8),
         Text(
@@ -204,7 +198,7 @@ class ThriftioLogo extends StatelessWidget {
           style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w800,
-            color: c.textPrimary,
+            color: textColor ?? c.textPrimary,
             letterSpacing: -0.3,
           ),
         ),
