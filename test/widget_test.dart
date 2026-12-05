@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thriftio_mobile/app/app.dart';
+import 'package:thriftio_mobile/app/routes.dart';
 
 void main() {
   testWidgets('landing page Beranda tampil dengan konten placeholder', (
     tester,
   ) async {
-    await tester.pumpWidget(const ThriftioApp());
+    await tester.pumpWidget(
+      const ThriftioApp(initialRoute: AppRoutes.home),
+    );
 
     expect(find.text('Thrift.io'), findsWidgets);
     expect(find.text('Pilihan & New Arrivals'), findsOneWidget);
@@ -16,7 +19,9 @@ void main() {
   testWidgets('toggle dark mode berpindah antara Mode Gelap dan Mode Terang', (
     tester,
   ) async {
-    await tester.pumpWidget(const ThriftioApp());
+    await tester.pumpWidget(
+      const ThriftioApp(initialRoute: AppRoutes.home),
+    );
 
     final darkToggle = find.byTooltip('Mode Gelap').first;
     await tester.tap(darkToggle);
@@ -31,7 +36,9 @@ void main() {
   });
 
   testWidgets('semua tab modul bisa dibuka', (tester) async {
-    await tester.pumpWidget(const ThriftioApp());
+    await tester.pumpWidget(
+      const ThriftioApp(initialRoute: AppRoutes.home),
+    );
 
     for (final label in [
       'Pasar',
@@ -50,7 +57,9 @@ void main() {
   testWidgets('tab Komunitas bisa berpindah antara Forum dan Berita', (
     tester,
   ) async {
-    await tester.pumpWidget(const ThriftioApp());
+    await tester.pumpWidget(
+      const ThriftioApp(initialRoute: AppRoutes.home),
+    );
 
     await tester.tap(find.widgetWithText(NavigationDestination, 'Komunitas'));
     await tester.pumpAndSettle();
@@ -69,7 +78,9 @@ void main() {
   });
 
   testWidgets('ikon orang membuka halaman Profil', (tester) async {
-    await tester.pumpWidget(const ThriftioApp());
+    await tester.pumpWidget(
+      const ThriftioApp(initialRoute: AppRoutes.home),
+    );
 
     await tester.tap(find.byTooltip('Profil').first);
     await tester.pumpAndSettle();
