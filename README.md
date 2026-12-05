@@ -53,6 +53,18 @@ Selain berfungsi sebagai *marketplace* jual-beli barang *preloved*, Thrift.io ju
 3. **Admin / Moderator**
    - Memiliki hak akses untuk mengelola data pengguna, meninjau atau menghapus *listing* barang yang melanggar aturan, mengelola kurasi artikel berita, serta memoderasi konten pada forum diskusi.
 
+### Akun Testing (PWS)
+
+Akun berikut sudah terdaftar pada backend PWS (`https://luthfi-ahmad51-thriftio.pws.cs.ui.ac.id/`) dan dapat langsung digunakan untuk pengujian aplikasi:
+
+| Username | Email | Password | Peran |
+| :--- | :--- | :--- | :--- |
+| `bubur` | `bubur@gmail.com` | `Password123!` | Registered User |
+| `farhan` | `farhan@gmail.com` | `Password123!` | Registered User |
+| `luthfi` | `luthfi@gmail.com` | `Password123!` | Registered User |
+
+> **Catatan:** Untuk pengujian peran **Guest**, klik *"Jelajahi sebagai Tamu"* pada halaman *Onboarding*. Untuk pengujian peran **Admin / Superuser**, gunakan akun superuser yang dibuat melalui Django `createsuperuser` / panel `/admin/` pada backend PWS.
+
 ---
 
 ## Arsitektur & Teknologi
