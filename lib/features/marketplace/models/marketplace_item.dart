@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 class MarketplaceItem {
   const MarketplaceItem({
     required this.id,
@@ -64,6 +66,46 @@ class MarketplaceItem {
       wishlisted: json['wishlisted'] == true,
     );
   }
+}
+
+class MarketplaceItemDraft {
+  const MarketplaceItemDraft({
+    required this.title,
+    required this.description,
+    required this.price,
+    required this.condition,
+    required this.categoryId,
+    required this.isAvailable,
+    this.imageBytes,
+    this.imageName,
+  });
+
+  final String title;
+  final String description;
+  final String price;
+  final String condition;
+  final String categoryId;
+  final bool isAvailable;
+  final Uint8List? imageBytes;
+  final String? imageName;
+
+  Map<String, String> toFields() => {
+    'title': title,
+    'description': description,
+    'price': price,
+    'condition': condition,
+    'category': categoryId,
+    'is_available': '$isAvailable',
+  };
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'description': description,
+    'price': price,
+    'condition': condition,
+    'category': int.tryParse(categoryId) ?? categoryId,
+    'is_available': isAvailable,
+  };
 }
 
 class MarketplaceCategory {

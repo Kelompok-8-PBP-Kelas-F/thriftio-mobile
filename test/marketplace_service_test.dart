@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:thriftio_mobile/features/marketplace/models/marketplace_item.dart';
 import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
 
 void main() {
@@ -162,6 +164,107 @@ void main() {
       service.dispose();
     },
   );
+
+  test('seller CRUD sends authenticated item data', () async {
+    final itemId = itemJson['id']! as String;
+    final client = MockClient((request) async {
+      expect(request.headers['Authorization'], 'Token seller-token');
+      if (request.method == 'GET') {
+        expect(request.url.path, '/api/v1/marketplace/seller/items/');
+        return http.Response(
+          jsonEncode({
+            'count': 1,
+            'next': null,
+            'results': [itemJson],
+          }),
+          200,
+        );
+      }
+      if (request.method == 'POST') {
+        expect(request.headers['Content-Type'], 'application/json');
+        expect(jsonDecode(request.body), {
+          'title': 'New Shirt',
+          'description': 'Brand new',
+          'price': '50000',
+          'condition': 'new',
+          'category': 1,
+          'is_available': true,
+        });
+        return http.Response(jsonEncode(itemJson), 201);
+      }
+      if (request.method == 'PATCH') {
+        expect(request.url.path, '/api/v1/marketplace/seller/items/$itemId/');
+        return http.Response(jsonEncode(itemJson), 200);
+      }
+      if (request.method == 'DELETE') {
+        expect(request.url.path, '/api/v1/marketplace/seller/items/$itemId/');
+        return http.Response('', 204);
+      }
+      return http.Response('Unexpected request', 400);
+    });
+    final service = MarketplaceService(
+      client: client,
+      baseUrl: 'https://example.test',
+    );
+    const draft = MarketplaceItemDraft(
+      title: 'New Shirt',
+      description: 'Brand new',
+      price: '50000',
+      condition: 'new',
+      categoryId: '1',
+      isAvailable: true,
+    );
+
+    final items = await service.fetchSellerItems(token: 'seller-token');
+    final created = await service.createSellerItem(
+      draft,
+      token: 'seller-token',
+    );
+    await service.updateSellerItem(itemId, draft, token: 'seller-token');
+    await service.deleteSellerItem(itemId, token: 'seller-token');
+
+    expect(items.items.single.id, itemId);
+    expect(created.id, itemId);
+    service.dispose();
+  });
+
+  test('seller image update uses multipart request', () async {
+    final itemId = itemJson['id']! as String;
+    final client = MockClient((request) async {
+      expect(request.method, 'PATCH');
+      expect(request.url.path, '/api/v1/marketplace/seller/items/$itemId/');
+      expect(request.headers['Authorization'], 'Token seller-token');
+      expect(
+        request.headers['Content-Type'],
+        startsWith('multipart/form-data; boundary='),
+      );
+      expect(request.body, contains('name="image"; filename="jacket.jpg"'));
+      return http.Response(jsonEncode(itemJson), 200);
+    });
+    final service = MarketplaceService(
+      client: client,
+      baseUrl: 'https://example.test',
+    );
+    final draft = MarketplaceItemDraft(
+      title: 'Vintage Jacket',
+      description: 'Good condition',
+      price: '150000',
+      condition: 'preloved',
+      categoryId: '1',
+      isAvailable: true,
+      imageBytes: Uint8List.fromList([1, 2, 3]),
+      imageName: 'jacket.jpg',
+    );
+
+    final item = await service.updateSellerItem(
+      itemId,
+      draft,
+      token: 'seller-token',
+    );
+
+    expect(item.id, itemId);
+    service.dispose();
+  });
 
   test('fetchItems surfaces API errors', () async {
     final client = MockClient(

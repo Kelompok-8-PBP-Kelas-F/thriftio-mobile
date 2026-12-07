@@ -250,4 +250,123 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     authController.dispose();
   });
+
+  testWidgets('seller can create a listing from marketplace UI', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final authController = AuthController(
+      service: AuthService(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'token': 'seller-token',
+              'user': {
+                'id': 5,
+                'username': 'seller',
+                'email': 'seller@test.test',
+              },
+            }),
+            200,
+          ),
+        ),
+        baseUrl: 'https://example.test',
+      ),
+    );
+    await authController.login(username: 'seller', password: 'password');
+
+    final sellerItems = <Map<String, dynamic>>[];
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/marketplace/categories/') {
+        return http.Response(
+          jsonEncode([
+            {'id': 1, 'name': 'Jacket'},
+          ]),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/marketplace/items/') {
+        return http.Response(
+          jsonEncode({'count': 0, 'next': null, 'results': []}),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/marketplace/seller/items/' &&
+          request.method == 'GET') {
+        expect(request.headers['Authorization'], 'Token seller-token');
+        return http.Response(
+          jsonEncode({
+            'count': sellerItems.length,
+            'next': null,
+            'results': sellerItems,
+          }),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/marketplace/seller/items/' &&
+          request.method == 'POST') {
+        expect(request.headers['Authorization'], 'Token seller-token');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final created = Map<String, dynamic>.from(itemJson)
+          ..addAll({
+            'title': body['title'],
+            'description': body['description'],
+            'price': body['price'],
+            'condition': body['condition'],
+            'category': body['category'],
+            'category_name': 'Jacket',
+            'seller_username': 'seller',
+            'is_available': body['is_available'],
+          });
+        sellerItems.add(created);
+        return http.Response(jsonEncode(created), 201);
+      }
+      return http.Response('Unexpected request', 404);
+    });
+
+    await tester.pumpWidget(
+      ThriftioApp(
+        initialRoute: AppRoutes.home,
+        authController: authController,
+        marketplaceService: MarketplaceService(
+          client: client,
+          baseUrl: 'https://example.test',
+        ),
+      ),
+    );
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Pasar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jual barang'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Barang jualanku'), findsOneWidget);
+    await tester.tap(find.text('Tambah barang'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('seller-item-title')),
+      'New Shirt',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('seller-item-description')),
+      'Brand new',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('seller-item-price')),
+      '50000',
+    );
+    final publishButton = find.text('Publikasikan barang');
+    await tester.ensureVisible(publishButton);
+    await tester.tap(publishButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('New Shirt'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    authController.dispose();
+  });
 }

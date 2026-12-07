@@ -51,6 +51,11 @@ class MarketplaceService {
         ? ApiConfig.marketplaceWishlistEndpoint
         : '$_baseUrl/api/v1/marketplace/wishlist/',
   );
+  Uri get _sellerItemsEndpoint => Uri.parse(
+    _baseUrlOverride == null
+        ? ApiConfig.marketplaceSellerItemsEndpoint
+        : '$_baseUrl/api/v1/marketplace/seller/items/',
+  );
 
   Future<MarketplaceItemPage> fetchItems({
     String? query,
@@ -118,6 +123,110 @@ class MarketplaceService {
           .toList(growable: false);
     } on FormatException {
       throw const MarketplaceApiException(_defaultError);
+    }
+  }
+
+  Future<MarketplaceItemPage> fetchSellerItems({
+    required String token,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final uri = _sellerItemsEndpoint.replace(
+      queryParameters: {'page': '$page', 'page_size': '$pageSize'},
+    );
+    final json = await _getJson(uri, authToken: token);
+    try {
+      return MarketplaceItemPage.fromJson(json, baseUri: _baseUri);
+    } on FormatException {
+      throw const MarketplaceApiException(_defaultError);
+    }
+  }
+
+  Future<MarketplaceItem> createSellerItem(
+    MarketplaceItemDraft draft, {
+    required String token,
+  }) {
+    return _saveSellerItem('POST', _sellerItemsEndpoint, draft, token: token);
+  }
+
+  Future<MarketplaceItem> updateSellerItem(
+    String itemId,
+    MarketplaceItemDraft draft, {
+    required String token,
+  }) {
+    return _saveSellerItem(
+      'PATCH',
+      _sellerItemsEndpoint.resolve('$itemId/'),
+      draft,
+      token: token,
+    );
+  }
+
+  Future<void> deleteSellerItem(String itemId, {required String token}) {
+    return _send(
+      'DELETE',
+      _sellerItemsEndpoint.resolve('$itemId/'),
+      token: token,
+    );
+  }
+
+  Future<MarketplaceItem> _saveSellerItem(
+    String method,
+    Uri uri,
+    MarketplaceItemDraft draft, {
+    required String token,
+  }) async {
+    final imageBytes = draft.imageBytes;
+    late final http.Response response;
+    if (imageBytes == null) {
+      response = await _request(
+        uri,
+        method: method,
+        token: token,
+        jsonBody: draft.toJson(),
+      );
+    } else {
+      final fileName = draft.imageName?.trim();
+      if (imageBytes.isEmpty || fileName == null || fileName.isEmpty) {
+        throw const MarketplaceApiException('File gambar tidak valid.');
+      }
+
+      final request = http.MultipartRequest(method, uri)
+        ..headers.addAll(_headers(token: token, jsonBody: false))
+        ..fields.addAll(draft.toFields())
+        ..files.add(
+          http.MultipartFile.fromBytes('image', imageBytes, filename: fileName),
+        );
+      try {
+        final streamed = await _client.send(request).timeout(_timeout);
+        response = await http.Response.fromStream(streamed).timeout(_timeout);
+      } on TimeoutException {
+        throw const MarketplaceApiException(
+          'Koneksi ke marketplace habis waktu. Silakan coba lagi.',
+        );
+      } on SocketException {
+        throw const MarketplaceApiException(
+          'Tidak dapat terhubung ke marketplace. Periksa koneksi Anda.',
+        );
+      } on http.ClientException {
+        throw const MarketplaceApiException(
+          'Tidak dapat terhubung ke marketplace. Periksa koneksi Anda.',
+        );
+      }
+    }
+
+    _throwForResponse(response);
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map) {
+        throw const FormatException('Invalid item response.');
+      }
+      return MarketplaceItem.fromJson(
+        Map<String, dynamic>.from(decoded),
+        baseUri: _baseUri,
+      );
+    } on FormatException {
+      throw const MarketplaceApiException('Format respons barang tidak valid.');
     }
   }
 

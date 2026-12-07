@@ -6,6 +6,7 @@ import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
 import 'package:thriftio_mobile/features/marketplace/models/marketplace_item.dart';
 import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
+import 'package:thriftio_mobile/features/marketplace/widgets/seller_inventory_sheet.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
 import 'package:thriftio_mobile/shared/widgets/thriftio_app_bar.dart';
 
@@ -163,7 +164,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
             },
           ),
           const SizedBox(height: 16),
-          _MarketplaceBanner(onSellTap: () => _showSellDialog(context)),
+          _MarketplaceBanner(onSellTap: _showSellDialog),
           const SizedBox(height: 22),
           FutureBuilder<_MarketplaceCatalogData>(
             future: _catalogFuture,
@@ -416,11 +417,33 @@ class _MarketplacePageState extends State<MarketplacePage> {
     );
   }
 
-  void _showSellDialog(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => const _SellItemDialog(),
-    );
+  Future<void> _showSellDialog() async {
+    final token = _authToken;
+    if (token == null || token.isEmpty) {
+      _promptLogin();
+      return;
+    }
+
+    try {
+      final catalog = await _catalogFuture;
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: context.thriftColors.surface,
+        showDragHandle: true,
+        builder: (context) => SellerInventorySheet(
+          service: _service,
+          token: token,
+          categories: catalog.categories,
+          onChanged: () => _reload(),
+        ),
+      );
+    } on MarketplaceApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 }
 
@@ -1385,41 +1408,4 @@ String _formatMarketplacePrice(String rawPrice) {
     formatted.write(digits[index]);
   }
   return 'Rp $formatted';
-}
-
-class _SellItemDialog extends StatelessWidget {
-  const _SellItemDialog();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.thriftColors;
-    return AlertDialog(
-      backgroundColor: c.surface,
-      title: Text(
-        'Jual barang preloved',
-        style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w800),
-      ),
-      content: Text(
-        'Buat listing pertamamu dan bantu pakaian favorit menemukan pemilik baru.',
-        style: TextStyle(color: c.textSecondary, height: 1.4),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('Nanti', style: TextStyle(color: c.textSecondary)),
-        ),
-        FilledButton(
-          onPressed: () {
-            Navigator.pop(context);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Form jual barang akan segera hadir.'),
-              ),
-            );
-          },
-          child: const Text('Mulai'),
-        ),
-      ],
-    );
-  }
 }
