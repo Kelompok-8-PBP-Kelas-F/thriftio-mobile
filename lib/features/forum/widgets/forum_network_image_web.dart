@@ -17,6 +17,7 @@ class ForumNetworkImage extends StatelessWidget {
     this.borderRadius = 10,
     this.enablePreviewOnTap = true,
     this.interactiveZoom = false,
+    this.hugImageBounds = false,
   });
 
   final String imageUrl;
@@ -25,6 +26,7 @@ class ForumNetworkImage extends StatelessWidget {
   final double borderRadius;
   final bool enablePreviewOnTap;
   final bool interactiveZoom;
+  final bool hugImageBounds;
 
   String _toCssHex(Color color) {
     final r = (color.r * 255).round().toRadixString(16).padLeft(2, '0');
@@ -43,7 +45,7 @@ class ForumNetworkImage extends StatelessWidget {
       width: double.infinity,
       height: height,
       child: HtmlElementView.fromTagName(
-        key: ValueKey('$imageUrl|$borderHex|$bgHex|$height'),
+        key: ValueKey('$imageUrl|$borderHex|$bgHex|$height|$hugImageBounds'),
         tagName: 'div',
         onElementCreated: (Object element) {
           final div = element as web.HTMLDivElement;
@@ -53,10 +55,7 @@ class ForumNetworkImage extends StatelessWidget {
           div.style.alignItems = 'center';
           div.style.justifyContent = 'center';
           div.style.overflow = 'hidden';
-          div.style.borderRadius = '${borderRadius}px';
           div.style.boxSizing = 'border-box';
-          div.style.border = '1.5px solid $borderHex';
-          div.style.backgroundColor = bgHex;
           div.style.pointerEvents = 'none';
 
           final img = web.HTMLImageElement()
@@ -65,11 +64,29 @@ class ForumNetworkImage extends StatelessWidget {
             ..referrerPolicy = 'no-referrer';
           img.style.maxWidth = '100%';
           img.style.maxHeight = '100%';
-          img.style.height = '100%';
-          img.style.width = 'auto';
           img.style.objectFit = 'contain';
           img.style.display = 'block';
           img.style.pointerEvents = 'none';
+
+          if (hugImageBounds) {
+            div.style.backgroundColor = 'transparent';
+            div.style.border = 'none';
+            div.style.borderRadius = '0';
+
+            img.style.width = 'auto';
+            img.style.height = 'auto';
+            img.style.borderRadius = '${borderRadius}px';
+            img.style.border = '1.5px solid $borderHex';
+            img.style.boxSizing = 'border-box';
+            img.style.backgroundColor = bgHex;
+          } else {
+            div.style.borderRadius = '${borderRadius}px';
+            div.style.border = '1.5px solid $borderHex';
+            div.style.backgroundColor = bgHex;
+
+            img.style.height = '100%';
+            img.style.width = 'auto';
+          }
 
           div.append(img);
         },

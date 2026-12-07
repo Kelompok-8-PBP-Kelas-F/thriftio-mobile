@@ -318,6 +318,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                               imageUrl: _post.imageUrl!,
                               caption: _post.imageCaption,
                               height: 220,
+                              hugImageBounds: true,
                             ),
                             if (_post.imageCaption != null &&
                                 _post.imageCaption!.isNotEmpty) ...[

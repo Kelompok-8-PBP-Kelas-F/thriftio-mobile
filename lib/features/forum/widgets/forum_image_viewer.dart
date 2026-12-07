@@ -55,6 +55,7 @@ Future<void> showForumImageViewer(
                 borderRadius: 14,
                 enablePreviewOnTap: false,
                 interactiveZoom: true,
+                hugImageBounds: true,
               ),
               if (caption != null && caption.trim().isNotEmpty) ...[
                 const SizedBox(height: 10),
