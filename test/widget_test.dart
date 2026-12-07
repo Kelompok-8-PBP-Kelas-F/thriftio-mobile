@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:thriftio_mobile/app/app.dart';
 import 'package:thriftio_mobile/app/routes.dart';
 
+import 'helpers/fake_geolocator_platform.dart';
+
 void main() {
   testWidgets('landing page Beranda tampil dengan konten placeholder', (
     tester,
@@ -36,6 +38,7 @@ void main() {
   });
 
   testWidgets('semua tab modul bisa dibuka', (tester) async {
+    useFakeGeolocator();
     await tester.pumpWidget(
       const ThriftioApp(initialRoute: AppRoutes.home),
     );

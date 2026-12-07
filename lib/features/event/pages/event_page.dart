@@ -4,7 +4,9 @@ import 'package:thriftio_mobile/features/event/widgets/event_map.dart';
 import 'package:thriftio_mobile/shared/widgets/thriftio_app_bar.dart';
 
 class EventPage extends StatelessWidget {
-  const EventPage({super.key});
+  const EventPage({super.key, this.isActive = true});
+
+  final bool isActive;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +18,7 @@ class EventPage extends StatelessWidget {
         color: c.canvas,
         child: ListView(
           padding: EdgeInsets.all(16),
-          children: const [EventMap()],
+          children: [EventMap(isActive: isActive)],
         ),
       ),
     );

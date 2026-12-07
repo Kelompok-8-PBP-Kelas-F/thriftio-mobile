@@ -57,7 +57,7 @@ class _MainShellState extends State<MainShell> {
         onNavigateToOutfit: () => _selectTab(MainTab.outfit),
       ),
       MarketplacePage(service: widget.marketplaceService),
-      const EventPage(),
+      EventPage(isActive: _selectedIndex == MainTab.event.index),
       CommunityPage(
         selectedSection: _communitySection,
         onSectionChanged: (section) =>
