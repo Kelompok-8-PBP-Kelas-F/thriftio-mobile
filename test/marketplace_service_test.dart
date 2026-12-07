@@ -1,0 +1,134 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
+
+void main() {
+  const itemJson = {
+    'id': '5d914a34-6c8c-4c52-86b4-64a8a32e8974',
+    'title': 'Vintage Jacket',
+    'description': 'Good condition',
+    'price': '150000.00',
+    'condition': 'preloved',
+    'condition_display': 'Preloved',
+    'category': '1',
+    'category_name': 'Jacket',
+    'seller_username': 'seller',
+    'image': '/media/marketplace/items/jacket.jpg',
+    'image_url': null,
+    'is_available': true,
+    'created_at': '2026-12-07T13:00:00+07:00',
+    'detail_url': 'https://example.test/marketplace/5d914a34/',
+    'wishlisted': false,
+  };
+
+  test(
+    'fetchItems sends public filters and parses paginated results',
+    () async {
+      final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/api/v1/marketplace/items/');
+        expect(request.url.queryParameters, {
+          'q': 'jacket',
+          'category': '1',
+          'condition': 'preloved',
+          'sort': 'price_asc',
+          'page': '2',
+          'page_size': '10',
+        });
+        return http.Response(
+          jsonEncode({
+            'count': 21,
+            'next': 'https://example.test/api/v1/marketplace/items/?page=3',
+            'previous': 'https://example.test/api/v1/marketplace/items/?page=1',
+            'results': [itemJson],
+          }),
+          200,
+        );
+      });
+      final service = MarketplaceService(
+        client: client,
+        baseUrl: 'https://example.test/',
+      );
+
+      final page = await service.fetchItems(
+        query: ' jacket ',
+        categoryId: '1',
+        condition: 'preloved',
+        sort: 'price_asc',
+        page: 2,
+        pageSize: 10,
+      );
+
+      expect(page.totalCount, 21);
+      expect(page.hasNext, isTrue);
+      expect(page.items.single.title, 'Vintage Jacket');
+      expect(
+        page.items.single.imageUrl,
+        'https://example.test/media/marketplace/items/jacket.jpg',
+      );
+      service.dispose();
+    },
+  );
+
+  test('fetchCategories parses the category endpoint response', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/v1/marketplace/categories/');
+      return http.Response(
+        jsonEncode([
+          {'id': 1, 'name': 'Jacket'},
+        ]),
+        200,
+      );
+    });
+    final service = MarketplaceService(client: client);
+
+    final categories = await service.fetchCategories();
+
+    expect(categories.single.id, '1');
+    expect(categories.single.name, 'Jacket');
+    service.dispose();
+  });
+
+  test('fetchItem retrieves a specific public item', () async {
+    final client = MockClient((request) async {
+      expect(
+        request.url.path,
+        '/api/v1/marketplace/items/5d914a34-6c8c-4c52-86b4-64a8a32e8974/',
+      );
+      return http.Response(jsonEncode(itemJson), 200);
+    });
+    final service = MarketplaceService(
+      client: client,
+      baseUrl: 'https://example.test',
+    );
+
+    final item = await service.fetchItem(itemJson['id']! as String);
+
+    expect(item.title, 'Vintage Jacket');
+    expect(item.categoryName, 'Jacket');
+    service.dispose();
+  });
+
+  test('fetchItems surfaces API errors', () async {
+    final client = MockClient(
+      (_) async =>
+          http.Response(jsonEncode({'error': 'Marketplace offline'}), 503),
+    );
+    final service = MarketplaceService(client: client);
+
+    await expectLater(
+      service.fetchItems(),
+      throwsA(
+        isA<MarketplaceApiException>().having(
+          (error) => error.message,
+          'message',
+          'Marketplace offline',
+        ),
+      ),
+    );
+    service.dispose();
+  });
+}

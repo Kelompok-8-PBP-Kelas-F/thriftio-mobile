@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
-import 'package:thriftio_mobile/features/home/models/home_placeholder_data.dart';
+import 'package:thriftio_mobile/features/marketplace/models/marketplace_item.dart';
+import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
 import 'package:thriftio_mobile/shared/widgets/thriftio_app_bar.dart';
 
 class MarketplacePage extends StatefulWidget {
-  const MarketplacePage({super.key});
+  const MarketplacePage({super.key, this.service});
+
+  final MarketplaceService? service;
 
   @override
   State<MarketplacePage> createState() => _MarketplacePageState();
@@ -13,59 +18,65 @@ class MarketplacePage extends StatefulWidget {
 
 class _MarketplacePageState extends State<MarketplacePage> {
   final _searchController = TextEditingController();
-  final Set<String> _wishlistedIds = {'p-1'};
-  String _selectedCategory = 'Semua';
+  late final MarketplaceService _service;
+  late final bool _ownsService;
+  late Future<_MarketplaceCatalogData> _catalogFuture;
+  Timer? _searchDebounce;
+  String? _selectedCategoryId;
   String? _selectedCondition;
+  final Map<String, bool> _wishlistOverrides = {};
+  int _page = 1;
   _ProductSort _sort = _ProductSort.newest;
 
-  List<PlaceholderProduct> get _visibleProducts {
-    final query = _searchController.text.trim().toLowerCase();
-    final products = HomePlaceholderData.products.where((product) {
-      final matchesCategory =
-          _selectedCategory == 'Semua' || product.category == _selectedCategory;
-      final matchesCondition =
-          _selectedCondition == null || product.condition == _selectedCondition;
-      final matchesQuery =
-          query.isEmpty ||
-          product.title.toLowerCase().contains(query) ||
-          product.category.toLowerCase().contains(query) ||
-          product.seller.toLowerCase().contains(query);
-      return matchesCategory && matchesCondition && matchesQuery;
-    }).toList();
-
-    switch (_sort) {
-      case _ProductSort.newest:
-        break;
-      case _ProductSort.priceAscending:
-        products.sort((a, b) => _priceOf(a).compareTo(_priceOf(b)));
-      case _ProductSort.priceDescending:
-        products.sort((a, b) => _priceOf(b).compareTo(_priceOf(a)));
-    }
-    return products;
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.service ?? MarketplaceService();
+    _ownsService = widget.service == null;
+    _catalogFuture = _fetchCatalog();
   }
 
-  int _priceOf(PlaceholderProduct product) =>
-      int.parse(product.price.replaceAll(RegExp(r'[^0-9]'), ''));
+  Future<_MarketplaceCatalogData> _fetchCatalog() async {
+    final responses = await Future.wait<Object>([
+      _service.fetchCategories(),
+      _service.fetchItems(
+        query: _searchController.text,
+        categoryId: _selectedCategoryId,
+        condition: _selectedCondition,
+        sort: _sort.apiValue,
+        page: _page,
+      ),
+    ]);
+    return _MarketplaceCatalogData(
+      categories: responses[0] as List<MarketplaceCategory>,
+      itemPage: responses[1] as MarketplaceItemPage,
+    );
+  }
+
+  void _reload({bool resetPage = false}) {
+    setState(() {
+      if (resetPage) _page = 1;
+      _catalogFuture = _fetchCatalog();
+    });
+  }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
+    if (_ownsService) _service.dispose();
     super.dispose();
   }
 
-  void _toggleWishlist(PlaceholderProduct product) {
-    setState(() {
-      if (!_wishlistedIds.add(product.id)) {
-        _wishlistedIds.remove(product.id);
-      }
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) _reload(resetPage: true);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.thriftColors;
-    final products = _visibleProducts;
-
     return Scaffold(
       appBar: const ThriftioAppBar(title: 'Pasar'),
       body: ListView(
@@ -73,111 +84,222 @@ class _MarketplacePageState extends State<MarketplacePage> {
         children: [
           _SearchField(
             controller: _searchController,
-            onChanged: (_) => setState(() {}),
+            onChanged: _onSearchChanged,
             onClear: () {
               _searchController.clear();
-              setState(() {});
+              _searchDebounce?.cancel();
+              _reload(resetPage: true);
             },
           ),
           const SizedBox(height: 16),
           _MarketplaceBanner(onSellTap: () => _showSellDialog(context)),
           const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Temukan item favorit',
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
+          FutureBuilder<_MarketplaceCatalogData>(
+            future: _catalogFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 56),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snapshot.hasError) {
+                return _CatalogError(
+                  message: snapshot.error is MarketplaceApiException
+                      ? (snapshot.error! as MarketplaceApiException).message
+                      : 'Marketplace tidak dapat dimuat.',
+                  onRetry: () => _reload(),
+                );
+              }
+              final catalog = snapshot.data;
+              if (catalog == null) {
+                return _CatalogError(
+                  message: 'Data marketplace tidak tersedia.',
+                  onRetry: () => _reload(),
+                );
+              }
+              return _buildCatalog(context, catalog);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCatalog(BuildContext context, _MarketplaceCatalogData catalog) {
+    final c = context.thriftColors;
+    final products = catalog.itemPage.items;
+    final categories = catalog.categories;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Temukan item favorit',
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
                 ),
               ),
-              _SortButton(
-                selected: _sort,
-                onSelected: (sort) => setState(() => _sort = sort),
-              ),
-              const SizedBox(width: 8),
-              _FilterButton(
-                isActive: _selectedCondition != null,
-                onTap: () => _showConditionFilter(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 38,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: HomePlaceholderData.categories.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final category = HomePlaceholderData.categories[index];
-                return _CategoryChip(
-                  label: category,
-                  selected: category == _selectedCategory,
-                  onTap: () => setState(() => _selectedCategory = category),
-                );
+            ),
+            _SortButton(
+              selected: _sort,
+              onSelected: (sort) {
+                setState(() {
+                  _sort = sort;
+                  _page = 1;
+                  _catalogFuture = _fetchCatalog();
+                });
               },
             ),
+            const SizedBox(width: 8),
+            _FilterButton(
+              isActive: _selectedCondition != null,
+              onTap: () => _showConditionFilter(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _CategoryChip(
+                label: 'Semua',
+                selected: _selectedCategoryId == null,
+                onTap: () {
+                  setState(() {
+                    _selectedCategoryId = null;
+                    _page = 1;
+                    _catalogFuture = _fetchCatalog();
+                  });
+                },
+              ),
+              for (final category in categories) ...[
+                const SizedBox(width: 8),
+                _CategoryChip(
+                  label: category.name,
+                  selected: _selectedCategoryId == category.id,
+                  onTap: () {
+                    setState(() {
+                      _selectedCategoryId = category.id;
+                      _page = 1;
+                      _catalogFuture = _fetchCatalog();
+                    });
+                  },
+                ),
+              ],
+            ],
           ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Text(
+              '${catalog.itemPage.totalCount} item',
+              style: TextStyle(
+                color: c.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (_selectedCondition != null) ...[
+              const SizedBox(width: 8),
+              NeoPill(
+                label: _conditionLabel(_selectedCondition!),
+                backgroundColor: c.category,
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (products.isEmpty)
+          _EmptyResults(
+            onClear: () {
+              _searchController.clear();
+              setState(() {
+                _selectedCategoryId = null;
+                _selectedCondition = null;
+                _page = 1;
+                _catalogFuture = _fetchCatalog();
+              });
+            },
+          )
+        else
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: products.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.69,
+            ),
+            itemBuilder: (context, index) {
+              final product = products[index];
+              return _MarketplaceProductCard(
+                product: product,
+                isWishlisted:
+                    _wishlistOverrides[product.id] ?? product.wishlisted,
+                onWishlistTap: () => setState(() {
+                  _wishlistOverrides[product.id] =
+                      !(_wishlistOverrides[product.id] ?? product.wishlisted);
+                }),
+                onTap: () => _showProductDetails(context, product),
+              );
+            },
+          ),
+        if (_page > 1 || catalog.itemPage.hasNext) ...[
           const SizedBox(height: 18),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${products.length} item',
+                'Halaman $_page',
                 style: TextStyle(
                   color: c.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (_selectedCondition != null) ...[
-                const SizedBox(width: 8),
-                NeoPill(
-                  label: _selectedCondition!,
-                  backgroundColor: c.category,
-                ),
-              ],
+              Row(
+                children: [
+                  if (_page > 1)
+                    NeoButton(
+                      label: 'Sebelumnya',
+                      variant: NeoButtonVariant.outline,
+                      compact: true,
+                      onPressed: () => _changePage(_page - 1),
+                    ),
+                  if (_page > 1 && catalog.itemPage.hasNext)
+                    const SizedBox(width: 8),
+                  if (catalog.itemPage.hasNext)
+                    NeoButton(
+                      label: 'Berikutnya',
+                      variant: NeoButtonVariant.mustard,
+                      compact: true,
+                      onPressed: () => _changePage(_page + 1),
+                    ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 10),
-          if (products.isEmpty)
-            _EmptyResults(
-              onClear: () {
-                _searchController.clear();
-                setState(() {
-                  _selectedCategory = 'Semua';
-                  _selectedCondition = null;
-                });
-              },
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: products.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.69,
-              ),
-              itemBuilder: (context, index) {
-                final product = products[index];
-                return _MarketplaceProductCard(
-                  product: product,
-                  isWishlisted: _wishlistedIds.contains(product.id),
-                  onWishlistTap: () => _toggleWishlist(product),
-                  onTap: () => _showProductDetails(context, product),
-                );
-              },
-            ),
         ],
-      ),
+      ],
     );
+  }
+
+  void _changePage(int page) {
+    setState(() {
+      _page = page;
+      _catalogFuture = _fetchCatalog();
+    });
   }
 
   Future<void> _showConditionFilter(BuildContext context) async {
@@ -189,20 +311,28 @@ class _MarketplacePageState extends State<MarketplacePage> {
           _ConditionFilterSheet(selectedCondition: _selectedCondition),
     );
     if (condition != _selectedCondition) {
-      setState(() => _selectedCondition = condition);
+      setState(() {
+        _selectedCondition = condition;
+        _page = 1;
+        _catalogFuture = _fetchCatalog();
+      });
     }
   }
 
-  void _showProductDetails(BuildContext context, PlaceholderProduct product) {
+  void _showProductDetails(BuildContext context, MarketplaceItem product) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: context.thriftColors.surface,
       showDragHandle: true,
       builder: (context) => _ProductDetailsSheet(
+        service: _service,
         product: product,
-        isWishlisted: _wishlistedIds.contains(product.id),
-        onWishlistTap: () => _toggleWishlist(product),
+        isWishlisted: _wishlistOverrides[product.id] ?? product.wishlisted,
+        onWishlistTap: () => setState(() {
+          _wishlistOverrides[product.id] =
+              !(_wishlistOverrides[product.id] ?? product.wishlisted);
+        }),
       ),
     );
   }
@@ -215,7 +345,71 @@ class _MarketplacePageState extends State<MarketplacePage> {
   }
 }
 
-enum _ProductSort { newest, priceAscending, priceDescending }
+class _MarketplaceCatalogData {
+  const _MarketplaceCatalogData({
+    required this.categories,
+    required this.itemPage,
+  });
+
+  final List<MarketplaceCategory> categories;
+  final MarketplaceItemPage itemPage;
+}
+
+enum _ProductSort {
+  newest('newest'),
+  oldest('oldest'),
+  priceAscending('price_asc'),
+  priceDescending('price_desc');
+
+  const _ProductSort(this.apiValue);
+  final String apiValue;
+}
+
+String _conditionLabel(String condition) => switch (condition) {
+  'new' => 'Baru',
+  'preloved' => 'Preloved',
+  'used' => 'Bekas',
+  _ => condition,
+};
+
+class _CatalogError extends StatelessWidget {
+  const _CatalogError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.thriftColors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: NeoCard(
+        child: Column(
+          children: [
+            Icon(Icons.cloud_off_rounded, color: c.accent, size: 34),
+            const SizedBox(height: 10),
+            Text(
+              'Gagal memuat marketplace',
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.textSecondary, fontSize: 12),
+            ),
+            const SizedBox(height: 14),
+            NeoButton(label: 'Coba Lagi', compact: true, onPressed: onRetry),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _SearchField extends StatelessWidget {
   const _SearchField({
@@ -407,6 +601,7 @@ class _SortButton extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       itemBuilder: (context) => const [
         PopupMenuItem(value: _ProductSort.newest, child: Text('Terbaru')),
+        PopupMenuItem(value: _ProductSort.oldest, child: Text('Terlama')),
         PopupMenuItem(
           value: _ProductSort.priceAscending,
           child: Text('Harga terendah'),
@@ -497,7 +692,7 @@ class _MarketplaceProductCard extends StatelessWidget {
     required this.onTap,
   });
 
-  final PlaceholderProduct product;
+  final MarketplaceItem product;
   final bool isWishlisted;
   final VoidCallback onWishlistTap;
   final VoidCallback onTap;
@@ -505,7 +700,7 @@ class _MarketplaceProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.thriftColors;
-    final itemColor = _productColor(product.category, c);
+    final itemColor = _productColor(product.categoryName, c);
     return NeoCard(
       padding: EdgeInsets.zero,
       borderRadius: 13,
@@ -526,17 +721,29 @@ class _MarketplaceProductCard extends StatelessWidget {
               child: Stack(
                 children: [
                   Center(
-                    child: Icon(
-                      product.icon,
-                      size: 58,
-                      color: c.textPrimary.withValues(alpha: 0.72),
-                    ),
+                    child: product.imageUrl == null
+                        ? Icon(
+                            _marketplaceCategoryIcon(product.categoryName),
+                            size: 58,
+                            color: c.textPrimary.withValues(alpha: 0.72),
+                          )
+                        : Image.network(
+                            product.imageUrl!,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              _marketplaceCategoryIcon(product.categoryName),
+                              size: 58,
+                              color: c.textPrimary.withValues(alpha: 0.72),
+                            ),
+                          ),
                   ),
                   Positioned(
                     top: 9,
                     left: 9,
                     child: NeoPill(
-                      label: product.condition,
+                      label: product.conditionDisplay,
                       backgroundColor: c.surface,
                     ),
                   ),
@@ -584,14 +791,14 @@ class _MarketplaceProductCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${product.category} · ${product.seller}',
+                  '${product.categoryName} · @${product.sellerUsername}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: c.textSecondary, fontSize: 10),
                 ),
                 const SizedBox(height: 7),
                 Text(
-                  product.price,
+                  _formatMarketplacePrice(product.price),
                   style: TextStyle(
                     color: c.accent,
                     fontSize: 14,
@@ -665,7 +872,7 @@ class _ConditionFilterSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.thriftColors;
-    final options = <String?>[null, 'Baru', 'Preloved', 'Bekas'];
+    final options = <String?>[null, 'new', 'preloved', 'used'];
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -690,7 +897,9 @@ class _ConditionFilterSheet extends StatelessWidget {
             for (final option in options)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(option ?? 'Semua kondisi'),
+                title: Text(
+                  option == null ? 'Semua kondisi' : _conditionLabel(option),
+                ),
                 trailing: selectedCondition == option
                     ? Icon(Icons.check_circle_rounded, color: c.accent)
                     : null,
@@ -705,12 +914,14 @@ class _ConditionFilterSheet extends StatelessWidget {
 
 class _ProductDetailsSheet extends StatefulWidget {
   const _ProductDetailsSheet({
+    required this.service,
     required this.product,
     required this.isWishlisted,
     required this.onWishlistTap,
   });
 
-  final PlaceholderProduct product;
+  final MarketplaceService service;
+  final MarketplaceItem product;
   final bool isWishlisted;
   final VoidCallback onWishlistTap;
 
@@ -720,15 +931,65 @@ class _ProductDetailsSheet extends StatefulWidget {
 
 class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
   late bool _isWishlisted;
+  late Future<MarketplaceItem> _itemFuture;
 
   @override
   void initState() {
     super.initState();
     _isWishlisted = widget.isWishlisted;
+    _itemFuture = widget.service.fetchItem(widget.product.id);
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.thriftColors;
+    return FutureBuilder<MarketplaceItem>(
+      future: _itemFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SafeArea(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 80),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          final message = snapshot.error is MarketplaceApiException
+              ? (snapshot.error! as MarketplaceApiException).message
+              : 'Detail barang tidak dapat dimuat.';
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  NeoButton(
+                    label: 'Coba Lagi',
+                    compact: true,
+                    onPressed: () => setState(
+                      () => _itemFuture = widget.service.fetchItem(
+                        widget.product.id,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        return _buildDetails(context, snapshot.data!);
+      },
+    );
+  }
+
+  Widget _buildDetails(BuildContext context, MarketplaceItem product) {
     final c = context.thriftColors;
     return SafeArea(
       child: Padding(
@@ -745,20 +1006,33 @@ class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
                 border: Border.all(color: c.border, width: 1.5),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Icon(
-                widget.product.icon,
-                size: 76,
-                color: c.textSecondary,
-              ),
+              child: product.imageUrl == null
+                  ? Icon(
+                      _marketplaceCategoryIcon(product.categoryName),
+                      size: 76,
+                      color: c.textSecondary,
+                    )
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.network(
+                        product.imageUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Icon(
+                          _marketplaceCategoryIcon(product.categoryName),
+                          size: 76,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ),
             ),
             const SizedBox(height: 16),
             NeoPill(
-              label: widget.product.condition,
+              label: product.conditionDisplay,
               backgroundColor: c.category,
             ),
             const SizedBox(height: 10),
             Text(
-              widget.product.title,
+              product.title,
               style: TextStyle(
                 color: c.textPrimary,
                 fontSize: 21,
@@ -767,12 +1041,12 @@ class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              '${widget.product.category} · dijual oleh ${widget.product.seller}',
+              '${product.categoryName} · dijual oleh @${product.sellerUsername}',
               style: TextStyle(color: c.textSecondary, fontSize: 12),
             ),
             const SizedBox(height: 10),
             Text(
-              widget.product.price,
+              _formatMarketplacePrice(product.price),
               style: TextStyle(
                 color: c.accent,
                 fontSize: 20,
@@ -781,8 +1055,10 @@ class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Temukan item preloved pilihan dan beri kesempatan baru untuk '
-              'pakaian favorit ini.',
+              product.description.isEmpty
+                  ? 'Temukan item preloved pilihan dan beri kesempatan baru '
+                        'untuk pakaian favorit ini.'
+                  : product.description,
               style: TextStyle(
                 color: c.textPrimary,
                 fontSize: 13,
@@ -794,16 +1070,18 @@ class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
               children: [
                 Expanded(
                   child: NeoButton(
-                    label: 'Hubungi penjual',
+                    label: product.isAvailable ? 'Hubungi penjual' : 'Terjual',
                     icon: Icons.chat_bubble_outline_rounded,
-                    onPressed: () {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Fitur chat akan segera hadir.'),
-                        ),
-                      );
-                    },
+                    onPressed: product.isAvailable
+                        ? () {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Fitur chat akan segera hadir.'),
+                              ),
+                            );
+                          }
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -829,6 +1107,30 @@ class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
       ),
     );
   }
+}
+
+IconData _marketplaceCategoryIcon(String category) =>
+    switch (category.toLowerCase()) {
+      'outerwear' || 'jacket' => Icons.checkroom_outlined,
+      'bawahan' || 'pants' => Icons.dry_cleaning_outlined,
+      'atasan' || 'shirt' => Icons.style_outlined,
+      'sepatu' || 'shoes' => Icons.hiking_outlined,
+      _ => Icons.checkroom_outlined,
+    };
+
+String _formatMarketplacePrice(String rawPrice) {
+  final amount = num.tryParse(rawPrice);
+  if (amount == null) return rawPrice;
+
+  final digits = amount.toInt().toString();
+  final formatted = StringBuffer();
+  for (var index = 0; index < digits.length; index++) {
+    if (index > 0 && (digits.length - index) % 3 == 0) {
+      formatted.write('.');
+    }
+    formatted.write(digits[index]);
+  }
+  return 'Rp $formatted';
 }
 
 class _SellItemDialog extends StatelessWidget {
