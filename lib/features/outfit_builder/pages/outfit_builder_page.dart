@@ -1,5 +1,10 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/shared/widgets/thriftio_app_bar.dart';
 
 enum _OutfitCategory {
   headwear('Topi'),
@@ -12,35 +17,12 @@ enum _OutfitCategory {
   final String title;
 }
 
-class _OutfitItem {
-  const _OutfitItem(this.name, this.icon);
+class _OutfitImage {
+  const _OutfitImage({required this.name, required this.bytes});
 
   final String name;
-  final IconData icon;
+  final Uint8List bytes;
 }
-
-const _itemsByCategory = <_OutfitCategory, List<_OutfitItem>>{
-  _OutfitCategory.headwear: [
-    _OutfitItem('Baseball cap', Icons.sports_baseball_outlined),
-    _OutfitItem('Bucket hat', Icons.face_retouching_natural_outlined),
-    _OutfitItem('Beanie', Icons.emoji_people_outlined),
-  ],
-  _OutfitCategory.tops: [
-    _OutfitItem('Work jacket', Icons.checkroom_outlined),
-    _OutfitItem('Graphic tee', Icons.dry_cleaning_outlined),
-    _OutfitItem('Knit sweater', Icons.checkroom_outlined),
-  ],
-  _OutfitCategory.bottoms: [
-    _OutfitItem('Fatigue pants', Icons.straighten_outlined),
-    _OutfitItem('Denim jeans', Icons.straighten_outlined),
-    _OutfitItem('Pleated trousers', Icons.straighten_outlined),
-  ],
-  _OutfitCategory.shoes: [
-    _OutfitItem('Loafers', Icons.directions_walk_outlined),
-    _OutfitItem('Sneakers', Icons.directions_run_outlined),
-    _OutfitItem('Canvas shoes', Icons.directions_walk_outlined),
-  ],
-};
 
 class OutfitBuilderPage extends StatefulWidget {
   const OutfitBuilderPage({super.key});
@@ -50,58 +32,86 @@ class OutfitBuilderPage extends StatefulWidget {
 }
 
 class _OutfitBuilderPageState extends State<OutfitBuilderPage> {
+  final Map<_OutfitCategory, List<_OutfitImage>> _images = {
+    for (final category in _OutfitCategory.values) category: [],
+  };
   final Map<_OutfitCategory, int?> _selectedItems = {
     for (final category in _OutfitCategory.values) category: null,
   };
 
   void _changeItem(_OutfitCategory category, int direction) {
     final selected = _selectedItems[category];
-    if (selected == null) return;
+    final images = _images[category]!;
+    if (selected == null || images.isEmpty) return;
 
-    final items = _itemsByCategory[category]!;
     setState(() {
       _selectedItems[category] =
-          (selected + direction + items.length) % items.length;
+          (selected + direction + images.length) % images.length;
     });
   }
 
   Future<void> _addItem(_OutfitCategory category) async {
-    final items = _itemsByCategory[category]!;
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: context.thriftColors.surface,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                'Tambah ${category.title}',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            for (var index = 0; index < items.length; index++)
-              ListTile(
-                leading: Icon(items[index].icon),
-                title: Text(items[index].name),
-                trailing: const Icon(Icons.add_circle_outline),
-                onTap: () => Navigator.pop(context, index),
-              ),
-          ],
-        ),
-      ),
-    );
+    try {
+      // Custom extensions open the system file browser, including cloud providers.
+      final file = await FilePicker.pickFile(
+        dialogTitle: 'Pilih gambar ${category.title}',
+        type: FileType.custom,
+        allowedExtensions: const [
+          'jpg',
+          'jpeg',
+          'png',
+          'gif',
+          'webp',
+          'bmp',
+          'heic',
+          'heif',
+          'avif',
+          'tif',
+          'tiff',
+        ],
+      );
+      if (file == null || !mounted) return;
 
-    if (selected != null && mounted) {
-      setState(() => _selectedItems[category] = selected);
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        _showPickerError('File gambar yang dipilih kosong.');
+        return;
+      }
+
+      setState(() {
+        final images = _images[category]!;
+        images.add(_OutfitImage(name: file.name, bytes: bytes));
+        _selectedItems[category] = images.length - 1;
+      });
+    } on PlatformException catch (error) {
+      _showPickerError(error.message ?? 'Tidak dapat membuka pemilih gambar.');
+    } on FileSystemException catch (error) {
+      _showPickerError(error.message);
     }
   }
 
+  void _showPickerError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Gagal menambahkan gambar: $message')),
+    );
+  }
+
   void _deleteItem(_OutfitCategory category) {
-    setState(() => _selectedItems[category] = null);
+    final selected = _selectedItems[category];
+    if (selected == null) return;
+
+    final images = [..._images[category]!];
+    images.removeAt(selected);
+    setState(() {
+      _images[category] = images;
+      _selectedItems[category] = images.isEmpty
+          ? null
+          : selected >= images.length
+          ? images.length - 1
+          : selected;
+    });
   }
 
   @override
@@ -109,6 +119,7 @@ class _OutfitBuilderPageState extends State<OutfitBuilderPage> {
     final colors = context.thriftColors;
 
     return Scaffold(
+      appBar: const ThriftioAppBar(title: 'Outfit Builder'),
       backgroundColor: colors.canvas,
       body: SafeArea(
         child: Padding(
@@ -116,20 +127,6 @@ class _OutfitBuilderPageState extends State<OutfitBuilderPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'OUTFIT BUILDER',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
               Expanded(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -144,6 +141,7 @@ class _OutfitBuilderPageState extends State<OutfitBuilderPage> {
                           Expanded(
                             child: _OutfitRow(
                               category: category,
+                              images: _images[category]!,
                               selectedItem: _selectedItems[category],
                               onPrevious: () => _changeItem(category, -1),
                               onNext: () => _changeItem(category, 1),
@@ -167,6 +165,7 @@ class _OutfitBuilderPageState extends State<OutfitBuilderPage> {
 class _OutfitRow extends StatelessWidget {
   const _OutfitRow({
     required this.category,
+    required this.images,
     required this.selectedItem,
     required this.onPrevious,
     required this.onNext,
@@ -175,6 +174,7 @@ class _OutfitRow extends StatelessWidget {
   });
 
   final _OutfitCategory category;
+  final List<_OutfitImage> images;
   final int? selectedItem;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
@@ -183,8 +183,7 @@ class _OutfitRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = _itemsByCategory[category]!;
-    final item = selectedItem == null ? null : items[selectedItem!];
+    final item = selectedItem == null ? null : images[selectedItem!];
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -210,7 +209,7 @@ class _OutfitRow extends StatelessWidget {
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.add),
-                    title: Text('Tambah item'),
+                    title: Text('Tambah gambar'),
                   ),
                 ),
                 PopupMenuItem(
@@ -219,7 +218,7 @@ class _OutfitRow extends StatelessWidget {
                   child: const ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.delete_outline),
-                    title: Text('Hapus item'),
+                    title: Text('Hapus gambar'),
                   ),
                 ),
               ],
@@ -227,42 +226,68 @@ class _OutfitRow extends StatelessWidget {
                 width: 124,
                 height: 104,
                 decoration: BoxDecoration(
-                  color: item == null ? AppColors.cream100 : AppColors.mustard,
+                  color: AppColors.cream100,
                   border: Border.all(color: AppColors.ink, width: 1.5),
                   boxShadow: const [
                     BoxShadow(color: AppColors.ink, offset: Offset(3, 3)),
                   ],
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Text(
-                      item == null
-                          ? '0/${items.length}'
-                          : '${selectedItem! + 1}/${items.length}',
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
+                    if (item == null)
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.add_photo_alternate_outlined,
+                            size: 34,
+                            color: AppColors.ink,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Tambah gambar',
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Image.memory(
+                        item.bytes,
+                        fit: BoxFit.contain,
+                        cacheWidth: 384,
+                        cacheHeight: 384,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(
+                              Icons.broken_image_outlined,
+                              size: 34,
+                              color: AppColors.ink,
+                            ),
                       ),
+                    Positioned(
+                      top: 4,
+                      left: 4,
+                      child: _ImageBadge(text: category.title),
                     ),
-                    const SizedBox(height: 4),
-                    Icon(
-                      item?.icon ?? Icons.add_photo_alternate_outlined,
-                      size: 34,
-                      color: AppColors.ink,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      item?.name ?? 'Tambah item',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.ink,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                    if (item != null)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: _ImageBadge(
+                          text: '${selectedItem! + 1}/${images.length}',
+                        ),
                       ),
-                    ),
+                    if (item != null)
+                      Positioned(
+                        bottom: 4,
+                        left: 4,
+                        right: 4,
+                        child: _ImageBadge(text: item.name),
+                      ),
                   ],
                 ),
               ),
@@ -275,6 +300,31 @@ class _OutfitRow extends StatelessWidget {
           onPressed: selectedItem == null ? null : onNext,
         ),
       ],
+    );
+  }
+}
+
+class _ImageBadge extends StatelessWidget {
+  const _ImageBadge({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 112),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      color: AppColors.ink.withValues(alpha: 0.75),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 9,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
@@ -295,7 +345,9 @@ class _ArrowButton extends StatelessWidget {
         onPressed: onPressed,
         style: IconButton.styleFrom(
           backgroundColor: AppColors.cream50,
+          disabledBackgroundColor: AppColors.cream50,
           foregroundColor: AppColors.ink,
+          disabledForegroundColor: AppColors.ink,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.zero,
             side: BorderSide(color: AppColors.ink),
