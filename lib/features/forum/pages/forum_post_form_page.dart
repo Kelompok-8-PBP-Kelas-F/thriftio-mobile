@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/forum/models/forum_post.dart';
 import 'package:thriftio_mobile/features/forum/services/forum_service.dart';
+import 'package:thriftio_mobile/features/forum/widgets/forum_network_image.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
 
 class ForumPostFormPage extends StatefulWidget {
@@ -204,6 +205,7 @@ class _ForumPostFormPageState extends State<ForumPostFormPage> {
                     controller: _imageUrlController,
                     keyboardType: TextInputType.url,
                     textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
                     decoration: _inputDecoration(
                       c,
                       hintText: 'https://contoh.com/foto-outfit.jpg',
@@ -211,17 +213,19 @@ class _ForumPostFormPageState extends State<ForumPostFormPage> {
                     validator: (value) {
                       final trimmed = value?.trim() ?? '';
                       if (trimmed.isEmpty) return null;
-                      final uri = Uri.tryParse(trimmed);
-                      final valid =
-                          uri != null &&
-                          (uri.scheme == 'http' || uri.scheme == 'https') &&
-                          uri.host.isNotEmpty;
-                      if (!valid) {
+                      if (!_isValidHttpUrl(trimmed)) {
                         return 'Masukkan URL gambar yang valid (http/https).';
                       }
                       return null;
                     },
                   ),
+                  if (_isValidHttpUrl(_imageUrlController.text.trim())) ...[
+                    const SizedBox(height: 10),
+                    ForumNetworkImage(
+                      imageUrl: _imageUrlController.text.trim(),
+                      height: 160,
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   _FieldLabel('Caption Gambar (Opsional)'),
                   const SizedBox(height: 6),
@@ -256,6 +260,14 @@ class _ForumPostFormPageState extends State<ForumPostFormPage> {
         ),
       ),
     );
+  }
+
+  bool _isValidHttpUrl(String value) {
+    if (value.isEmpty) return false;
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
   }
 
   InputDecoration _inputDecoration(
