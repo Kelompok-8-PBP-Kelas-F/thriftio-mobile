@@ -4,6 +4,7 @@ import 'package:thriftio_mobile/features/community/pages/community_page.dart';
 import 'package:thriftio_mobile/features/event/pages/event_page.dart';
 import 'package:thriftio_mobile/features/home/pages/home_page.dart';
 import 'package:thriftio_mobile/features/marketplace/pages/marketplace_page.dart';
+import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
 import 'package:thriftio_mobile/features/outfit_builder/pages/outfit_builder_page.dart';
 
 enum MainTab {
@@ -21,7 +22,9 @@ enum MainTab {
 }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({super.key, this.marketplaceService});
+
+  final MarketplaceService? marketplaceService;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -53,7 +56,7 @@ class _MainShellState extends State<MainShell> {
         onNavigateToForum: () => _openCommunitySection(CommunitySection.forum),
         onNavigateToOutfit: () => _selectTab(MainTab.outfit),
       ),
-      const MarketplacePage(),
+      MarketplacePage(service: widget.marketplaceService),
       const EventPage(),
       CommunityPage(
         selectedSection: _communitySection,
