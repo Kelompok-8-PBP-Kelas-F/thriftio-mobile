@@ -23,4 +23,6 @@ abstract final class ApiConfig {
       '$baseUrl/api/v1/marketplace/items/';
   static String get marketplaceCategoriesEndpoint =>
       '$baseUrl/api/v1/marketplace/categories/';
+  static String get marketplaceWishlistEndpoint =>
+      '$baseUrl/api/v1/marketplace/wishlist/';
 }

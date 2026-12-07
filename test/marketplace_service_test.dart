@@ -112,6 +112,57 @@ void main() {
     service.dispose();
   });
 
+  test(
+    'wishlist methods use token authentication and item identifiers',
+    () async {
+      final itemId = itemJson['id']! as String;
+      final client = MockClient((request) async {
+        expect(request.headers['Authorization'], 'Token session-token');
+        if (request.method == 'GET') {
+          expect(request.url.path, '/api/v1/marketplace/wishlist/');
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {'item': itemJson},
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.method == 'POST' &&
+            request.url.path == '/api/v1/marketplace/wishlist/') {
+          expect(request.headers['Content-Type'], 'application/json');
+          expect(jsonDecode(request.body), {'item': itemId});
+          return http.Response('{}', 201);
+        }
+        if (request.method == 'DELETE') {
+          expect(request.url.path, '/api/v1/marketplace/wishlist/$itemId/');
+          return http.Response('', 204);
+        }
+        if (request.method == 'POST') {
+          expect(
+            request.url.path,
+            '/api/v1/marketplace/wishlist/toggle/$itemId/',
+          );
+          return http.Response('{}', 200);
+        }
+        return http.Response('Unexpected request', 400);
+      });
+      final service = MarketplaceService(
+        client: client,
+        baseUrl: 'https://example.test',
+      );
+
+      final wishlist = await service.fetchWishlist(token: 'session-token');
+      await service.addToWishlist(itemId, token: 'session-token');
+      await service.removeFromWishlist(itemId, token: 'session-token');
+      await service.toggleWishlist(itemId, token: 'session-token');
+
+      expect(wishlist.single.id, itemId);
+      service.dispose();
+    },
+  );
+
   test('fetchItems surfaces API errors', () async {
     final client = MockClient(
       (_) async =>

@@ -46,6 +46,11 @@ class MarketplaceService {
         ? ApiConfig.marketplaceCategoriesEndpoint
         : '$_baseUrl/api/v1/marketplace/categories/',
   );
+  Uri get _wishlistEndpoint => Uri.parse(
+    _baseUrlOverride == null
+        ? ApiConfig.marketplaceWishlistEndpoint
+        : '$_baseUrl/api/v1/marketplace/wishlist/',
+  );
 
   Future<MarketplaceItemPage> fetchItems({
     String? query,
@@ -54,6 +59,7 @@ class MarketplaceService {
     String sort = 'newest',
     int page = 1,
     int pageSize = 20,
+    String? authToken,
   }) async {
     final params = <String, String>{
       'sort': sort,
@@ -64,7 +70,7 @@ class MarketplaceService {
       if (condition != null && condition.isNotEmpty) 'condition': condition,
     };
     final uri = _itemsEndpoint.replace(queryParameters: params);
-    final json = await _getJson(uri);
+    final json = await _getJson(uri, authToken: authToken);
     try {
       return MarketplaceItemPage.fromJson(json, baseUri: _baseUri);
     } on FormatException {
@@ -72,9 +78,9 @@ class MarketplaceService {
     }
   }
 
-  Future<MarketplaceItem> fetchItem(String id) async {
+  Future<MarketplaceItem> fetchItem(String id, {String? authToken}) async {
     final uri = _itemsEndpoint.resolve('$id/');
-    final json = await _getJson(uri);
+    final json = await _getJson(uri, authToken: authToken);
     if (json is! Map) {
       throw const MarketplaceApiException(_defaultError);
     }
@@ -115,26 +121,97 @@ class MarketplaceService {
     }
   }
 
-  Future<dynamic> _getJson(Uri uri) async {
+  Future<List<MarketplaceItem>> fetchWishlist({required String token}) async {
+    final json = await _getJson(_wishlistEndpoint, authToken: token);
+    final rawItems = json is List
+        ? json
+        : json is Map<String, dynamic>
+        ? json['results'] ?? json['items'] ?? json['wishlist']
+        : null;
+    if (rawItems is! List) {
+      throw const MarketplaceApiException(_defaultError);
+    }
+
     try {
-      final response = await _client
-          .get(uri, headers: const {'Accept': 'application/json'})
-          .timeout(_timeout);
+      return rawItems
+          .map((rawEntry) {
+            if (rawEntry is! Map) {
+              throw const FormatException('Invalid wishlist item.');
+            }
+            final entry = Map<String, dynamic>.from(rawEntry);
+            final nestedItem = entry['item'];
+            final item = nestedItem is Map
+                ? Map<String, dynamic>.from(nestedItem)
+                : entry;
+            return MarketplaceItem.fromJson(item, baseUri: _baseUri);
+          })
+          .toList(growable: false);
+    } on FormatException {
+      throw const MarketplaceApiException(
+        'Format respons wishlist tidak valid.',
+      );
+    }
+  }
 
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw MarketplaceApiException(
-          _extractError(response) ??
-              'Gagal memuat marketplace (HTTP ${response.statusCode}).',
-        );
-      }
+  Future<void> addToWishlist(String itemId, {required String token}) async {
+    await _send(
+      'POST',
+      _wishlistEndpoint,
+      token: token,
+      jsonBody: {'item': itemId},
+    );
+  }
 
-      try {
-        return jsonDecode(utf8.decode(response.bodyBytes));
-      } on FormatException {
-        throw const MarketplaceApiException(_defaultError);
-      }
-    } on MarketplaceApiException {
-      rethrow;
+  Future<void> removeFromWishlist(String itemId, {required String token}) {
+    return _send('DELETE', _wishlistEndpoint.resolve('$itemId/'), token: token);
+  }
+
+  Future<void> toggleWishlist(String itemId, {required String token}) {
+    return _send(
+      'POST',
+      _wishlistEndpoint.resolve('toggle/$itemId/'),
+      token: token,
+    );
+  }
+
+  Future<dynamic> _getJson(Uri uri, {String? authToken}) async {
+    final response = await _request(uri, method: 'GET', token: authToken);
+    _throwForResponse(response);
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw const MarketplaceApiException(_defaultError);
+    }
+  }
+
+  Future<void> _send(
+    String method,
+    Uri uri, {
+    required String token,
+    Map<String, Object?>? jsonBody,
+  }) async {
+    final response = await _request(
+      uri,
+      method: method,
+      token: token,
+      jsonBody: jsonBody,
+    );
+    _throwForResponse(response);
+  }
+
+  Future<http.Response> _request(
+    Uri uri, {
+    required String method,
+    String? token,
+    Map<String, Object?>? jsonBody,
+  }) async {
+    final request = http.Request(method, uri)
+      ..headers.addAll(_headers(token: token, jsonBody: jsonBody != null));
+    if (jsonBody != null) request.body = jsonEncode(jsonBody);
+
+    try {
+      final streamed = await _client.send(request).timeout(_timeout);
+      return await http.Response.fromStream(streamed).timeout(_timeout);
     } on TimeoutException {
       throw const MarketplaceApiException(
         'Koneksi ke marketplace habis waktu. Silakan coba lagi.',
@@ -146,6 +223,32 @@ class MarketplaceService {
     } on http.ClientException {
       throw const MarketplaceApiException(
         'Tidak dapat terhubung ke marketplace. Periksa koneksi Anda.',
+      );
+    }
+  }
+
+  Map<String, String> _headers({String? token, required bool jsonBody}) {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (jsonBody) 'Content-Type': 'application/json',
+    };
+    final authToken = token?.trim();
+    if (authToken != null) {
+      if (authToken.isEmpty) {
+        throw const MarketplaceApiException(
+          'Silakan login untuk mengakses wishlist.',
+        );
+      }
+      headers['Authorization'] = 'Token $authToken';
+    }
+    return headers;
+  }
+
+  void _throwForResponse(http.Response response) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw MarketplaceApiException(
+        _extractError(response) ??
+            'Gagal memuat marketplace (HTTP ${response.statusCode}).',
       );
     }
   }

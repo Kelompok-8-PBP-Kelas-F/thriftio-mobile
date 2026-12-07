@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:thriftio_mobile/app/routes.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
 import 'package:thriftio_mobile/features/marketplace/models/marketplace_item.dart';
 import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
@@ -21,6 +23,8 @@ class _MarketplacePageState extends State<MarketplacePage> {
   late final MarketplaceService _service;
   late final bool _ownsService;
   late Future<_MarketplaceCatalogData> _catalogFuture;
+  String? _authToken;
+  bool _catalogInitialized = false;
   Timer? _searchDebounce;
   String? _selectedCategoryId;
   String? _selectedCondition;
@@ -33,7 +37,18 @@ class _MarketplacePageState extends State<MarketplacePage> {
     super.initState();
     _service = widget.service ?? MarketplaceService();
     _ownsService = widget.service == null;
-    _catalogFuture = _fetchCatalog();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = AuthScope.maybeOf(context)?.token;
+    if (!_catalogInitialized || token != _authToken) {
+      if (_catalogInitialized) _wishlistOverrides.clear();
+      _authToken = token;
+      _catalogInitialized = true;
+      _catalogFuture = _fetchCatalog();
+    }
   }
 
   Future<_MarketplaceCatalogData> _fetchCatalog() async {
@@ -45,6 +60,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
         condition: _selectedCondition,
         sort: _sort.apiValue,
         page: _page,
+        authToken: _authToken,
       ),
     ]);
     return _MarketplaceCatalogData(
@@ -73,6 +89,61 @@ class _MarketplacePageState extends State<MarketplacePage> {
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) _reload(resetPage: true);
     });
+  }
+
+  Future<bool> _toggleWishlist(MarketplaceItem product) async {
+    final token = _authToken;
+    if (token == null || token.isEmpty) {
+      _promptLogin();
+      return false;
+    }
+
+    final wasWishlisted = _wishlistOverrides[product.id] ?? product.wishlisted;
+    setState(() => _wishlistOverrides[product.id] = !wasWishlisted);
+    try {
+      await _service.toggleWishlist(product.id, token: token);
+      if (!mounted) return false;
+      setState(() => _wishlistOverrides.remove(product.id));
+      _reload();
+      return true;
+    } on MarketplaceApiException catch (error) {
+      if (!mounted) return false;
+      setState(() => _wishlistOverrides.remove(product.id));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+      return false;
+    }
+  }
+
+  void _promptLogin() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Login untuk menyimpan item ke wishlist.'),
+        action: SnackBarAction(
+          label: 'Login',
+          onPressed: () => Navigator.of(context).pushNamed(AppRoutes.login),
+        ),
+      ),
+    );
+  }
+
+  void _showWishlist() {
+    final token = _authToken;
+    if (token == null || token.isEmpty) {
+      _promptLogin();
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.thriftColors.surface,
+      showDragHandle: true,
+      builder: (context) => _WishlistSheet(
+        service: _service,
+        token: token,
+        onChanged: () => _reload(),
+      ),
+    );
   }
 
   @override
@@ -146,6 +217,17 @@ class _MarketplacePageState extends State<MarketplacePage> {
                 ),
               ),
             ),
+            IconButton(
+              onPressed: _showWishlist,
+              tooltip: 'Wishlist',
+              icon: Icon(Icons.favorite_border_rounded, color: c.accent),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
             _SortButton(
               selected: _sort,
               onSelected: (sort) {
@@ -247,10 +329,9 @@ class _MarketplacePageState extends State<MarketplacePage> {
                 product: product,
                 isWishlisted:
                     _wishlistOverrides[product.id] ?? product.wishlisted,
-                onWishlistTap: () => setState(() {
-                  _wishlistOverrides[product.id] =
-                      !(_wishlistOverrides[product.id] ?? product.wishlisted);
-                }),
+                onWishlistTap: () {
+                  _toggleWishlist(product);
+                },
                 onTap: () => _showProductDetails(context, product),
               );
             },
@@ -328,11 +409,9 @@ class _MarketplacePageState extends State<MarketplacePage> {
       builder: (context) => _ProductDetailsSheet(
         service: _service,
         product: product,
+        authToken: _authToken,
         isWishlisted: _wishlistOverrides[product.id] ?? product.wishlisted,
-        onWishlistTap: () => setState(() {
-          _wishlistOverrides[product.id] =
-              !(_wishlistOverrides[product.id] ?? product.wishlisted);
-        }),
+        onWishlistTap: () => _toggleWishlist(product),
       ),
     );
   }
@@ -750,21 +829,26 @@ class _MarketplaceProductCard extends StatelessWidget {
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: Material(
-                      color: c.surface,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: onWishlistTap,
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: Icon(
-                            isWishlisted
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: isWishlisted ? c.accent : c.textPrimary,
-                            size: 17,
+                    child: Tooltip(
+                      message: isWishlisted
+                          ? 'Hapus dari wishlist'
+                          : 'Simpan ke wishlist',
+                      child: Material(
+                        color: c.surface,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: onWishlistTap,
+                          child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: Icon(
+                              isWishlisted
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: isWishlisted ? c.accent : c.textPrimary,
+                              size: 17,
+                            ),
                           ),
                         ),
                       ),
@@ -916,14 +1000,16 @@ class _ProductDetailsSheet extends StatefulWidget {
   const _ProductDetailsSheet({
     required this.service,
     required this.product,
+    required this.authToken,
     required this.isWishlisted,
     required this.onWishlistTap,
   });
 
   final MarketplaceService service;
   final MarketplaceItem product;
+  final String? authToken;
   final bool isWishlisted;
-  final VoidCallback onWishlistTap;
+  final Future<bool> Function() onWishlistTap;
 
   @override
   State<_ProductDetailsSheet> createState() => _ProductDetailsSheetState();
@@ -932,12 +1018,16 @@ class _ProductDetailsSheet extends StatefulWidget {
 class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
   late bool _isWishlisted;
   late Future<MarketplaceItem> _itemFuture;
+  bool _wishlistRequestPending = false;
 
   @override
   void initState() {
     super.initState();
     _isWishlisted = widget.isWishlisted;
-    _itemFuture = widget.service.fetchItem(widget.product.id);
+    _itemFuture = widget.service.fetchItem(
+      widget.product.id,
+      authToken: widget.authToken,
+    );
   }
 
   @override
@@ -973,11 +1063,14 @@ class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
                   NeoButton(
                     label: 'Coba Lagi',
                     compact: true,
-                    onPressed: () => setState(
-                      () => _itemFuture = widget.service.fetchItem(
-                        widget.product.id,
-                      ),
-                    ),
+                    onPressed: () {
+                      setState(() {
+                        _itemFuture = widget.service.fetchItem(
+                          widget.product.id,
+                          authToken: widget.authToken,
+                        );
+                      });
+                    },
                   ),
                 ],
               ),
@@ -1086,15 +1179,26 @@ class _ProductDetailsSheetState extends State<_ProductDetailsSheet> {
                 ),
                 const SizedBox(width: 10),
                 IconButton.outlined(
-                  onPressed: () {
-                    widget.onWishlistTap();
-                    setState(() => _isWishlisted = !_isWishlisted);
-                  },
+                  onPressed: _wishlistRequestPending
+                      ? null
+                      : () async {
+                          setState(() => _wishlistRequestPending = true);
+                          final succeeded = await widget.onWishlistTap();
+                          if (!mounted) return;
+                          setState(() {
+                            if (succeeded) {
+                              _isWishlisted = !_isWishlisted;
+                            }
+                            _wishlistRequestPending = false;
+                          });
+                        },
                   tooltip: _isWishlisted
                       ? 'Hapus dari wishlist'
                       : 'Simpan ke wishlist',
                   icon: Icon(
-                    _isWishlisted
+                    _wishlistRequestPending
+                        ? Icons.hourglass_top_rounded
+                        : _isWishlisted
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
                     color: _isWishlisted ? c.accent : c.textPrimary,
@@ -1117,6 +1221,156 @@ IconData _marketplaceCategoryIcon(String category) =>
       'sepatu' || 'shoes' => Icons.hiking_outlined,
       _ => Icons.checkroom_outlined,
     };
+
+class _WishlistSheet extends StatefulWidget {
+  const _WishlistSheet({
+    required this.service,
+    required this.token,
+    required this.onChanged,
+  });
+
+  final MarketplaceService service;
+  final String token;
+  final VoidCallback onChanged;
+
+  @override
+  State<_WishlistSheet> createState() => _WishlistSheetState();
+}
+
+class _WishlistSheetState extends State<_WishlistSheet> {
+  late Future<List<MarketplaceItem>> _wishlistFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _wishlistFuture = widget.service.fetchWishlist(token: widget.token);
+  }
+
+  Future<List<MarketplaceItem>> _removeAndReload(MarketplaceItem item) async {
+    await widget.service.removeFromWishlist(item.id, token: widget.token);
+    widget.onChanged();
+    return widget.service.fetchWishlist(token: widget.token);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.thriftColors;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Wishlist',
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            FutureBuilder<List<MarketplaceItem>>(
+              future: _wishlistFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 42),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError || !snapshot.hasData) {
+                  final message = snapshot.error is MarketplaceApiException
+                      ? (snapshot.error! as MarketplaceApiException).message
+                      : 'Wishlist tidak dapat dimuat.';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Column(
+                      children: [
+                        Text(
+                          message,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: c.textSecondary),
+                        ),
+                        const SizedBox(height: 12),
+                        NeoButton(
+                          label: 'Coba Lagi',
+                          compact: true,
+                          onPressed: () {
+                            setState(() {
+                              _wishlistFuture = widget.service.fetchWishlist(
+                                token: widget.token,
+                              );
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                final items = snapshot.data!;
+                if (items.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
+                    child: Center(
+                      child: Text(
+                        'Belum ada item tersimpan.',
+                        style: TextStyle(color: c.textSecondary),
+                      ),
+                    ),
+                  );
+                }
+
+                return ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => Divider(color: c.surfaceAlt),
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${item.categoryName} · ${_formatMarketplacePrice(item.price)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: c.textSecondary),
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Hapus dari wishlist',
+                          onPressed: () {
+                            setState(() {
+                              _wishlistFuture = _removeAndReload(item);
+                            });
+                          },
+                          icon: Icon(Icons.favorite_rounded, color: c.accent),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 String _formatMarketplacePrice(String rawPrice) {
   final amount = num.tryParse(rawPrice);

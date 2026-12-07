@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:thriftio_mobile/app/app.dart';
 import 'package:thriftio_mobile/app/routes.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_service.dart';
 import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
 
 void main() {
@@ -88,5 +90,164 @@ void main() {
 
     expect(find.text('Barangnya belum ketemu'), findsNothing);
     expect(find.text('Vintage Jacket'), findsOneWidget);
+  });
+
+  testWidgets('wishlist requires login before sending wishlist requests', (
+    tester,
+  ) async {
+    var wishlistRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/marketplace/categories/') {
+        return http.Response(
+          jsonEncode([
+            {'id': 1, 'name': 'Jacket'},
+          ]),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/marketplace/items/') {
+        return http.Response(
+          jsonEncode({
+            'count': 1,
+            'next': null,
+            'results': [itemJson],
+          }),
+          200,
+        );
+      }
+      if (request.url.path.contains('/wishlist')) wishlistRequests++;
+      return http.Response('{}', 200);
+    });
+
+    await tester.pumpWidget(
+      ThriftioApp(
+        initialRoute: AppRoutes.home,
+        marketplaceService: MarketplaceService(
+          client: client,
+          baseUrl: 'https://example.test',
+        ),
+      ),
+    );
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Pasar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Wishlist'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Login untuk menyimpan item ke wishlist.'),
+      findsOneWidget,
+    );
+    expect(wishlistRequests, 0);
+  });
+
+  testWidgets('authenticated user can toggle and remove wishlist items', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final authClient = MockClient((request) async {
+      expect(request.url.path, '/api/v1/auth/login/');
+      return http.Response(
+        jsonEncode({
+          'token': 'session-token',
+          'user': {'id': 4, 'username': 'seller', 'email': 'seller@test.test'},
+        }),
+        200,
+      );
+    });
+    final authController = AuthController(
+      service: AuthService(client: authClient, baseUrl: 'https://example.test'),
+    );
+    await authController.login(username: 'seller', password: 'password');
+
+    var isWishlisted = false;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/marketplace/categories/') {
+        return http.Response(
+          jsonEncode([
+            {'id': 1, 'name': 'Jacket'},
+          ]),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/marketplace/items/') {
+        expect(request.headers['Authorization'], 'Token session-token');
+        final item = Map<String, dynamic>.from(itemJson)
+          ..['wishlisted'] = isWishlisted;
+        return http.Response(
+          jsonEncode({
+            'count': 1,
+            'next': null,
+            'results': [item],
+          }),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/marketplace/wishlist/' &&
+          request.method == 'GET') {
+        expect(request.headers['Authorization'], 'Token session-token');
+        final items = isWishlisted
+            ? [
+                {
+                  'item': {...itemJson, 'wishlisted': true},
+                },
+              ]
+            : <Map<String, dynamic>>[];
+        return http.Response(jsonEncode({'results': items}), 200);
+      }
+      if (request.url.path ==
+              '/api/v1/marketplace/wishlist/toggle/${itemJson['id']}/' &&
+          request.method == 'POST') {
+        expect(request.headers['Authorization'], 'Token session-token');
+        isWishlisted = !isWishlisted;
+        return http.Response('{}', 200);
+      }
+      if (request.url.path ==
+              '/api/v1/marketplace/wishlist/${itemJson['id']}/' &&
+          request.method == 'DELETE') {
+        expect(request.headers['Authorization'], 'Token session-token');
+        isWishlisted = false;
+        return http.Response('', 204);
+      }
+      return http.Response('Unexpected request', 404);
+    });
+
+    await tester.pumpWidget(
+      ThriftioApp(
+        initialRoute: AppRoutes.home,
+        authController: authController,
+        marketplaceService: MarketplaceService(
+          client: client,
+          baseUrl: 'https://example.test',
+        ),
+      ),
+    );
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Pasar'));
+    await tester.pumpAndSettle();
+
+    final saveButton = find.byTooltip('Simpan ke wishlist');
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Hapus dari wishlist'), findsOneWidget);
+    final wishlistButton = find.byTooltip('Wishlist');
+    await tester.ensureVisible(wishlistButton);
+    await tester.tap(wishlistButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vintage Jacket'), findsWidgets);
+    final removeButton = find.byTooltip('Hapus dari wishlist').last;
+    await tester.ensureVisible(removeButton);
+    await tester.tap(removeButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada item tersimpan.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    authController.dispose();
   });
 }
