@@ -8,15 +8,20 @@ class ForumPostCard extends StatelessWidget {
     super.key,
     required this.post,
     this.onTap,
+    this.onEdit,
+    this.onDelete,
   });
 
   final ForumPost post;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final c = context.thriftColors;
     final (pillBg, pillFg) = _categoryBadgeColors(post.categoryCode, c);
+    final hasActions = onEdit != null || onDelete != null;
 
     return NeoCard(
       borderRadius: 12,
@@ -47,6 +52,39 @@ class ForumPostCard extends StatelessWidget {
                 backgroundColor: pillBg,
                 foregroundColor: pillFg,
               ),
+              if (hasActions) ...[
+                const SizedBox(width: 4),
+                PopupMenuButton<_PostCardAction>(
+                  tooltip: 'Aksi Thread',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    size: 18,
+                    color: c.textSecondary,
+                  ),
+                  onSelected: (action) {
+                    switch (action) {
+                      case _PostCardAction.edit:
+                        onEdit?.call();
+                      case _PostCardAction.delete:
+                        onDelete?.call();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (onEdit != null)
+                      const PopupMenuItem(
+                        value: _PostCardAction.edit,
+                        child: Text('Edit Thread'),
+                      ),
+                    if (onDelete != null)
+                      const PopupMenuItem(
+                        value: _PostCardAction.delete,
+                        child: Text('Hapus Thread'),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 8),
@@ -128,6 +166,8 @@ class ForumPostCard extends StatelessWidget {
     };
   }
 }
+
+enum _PostCardAction { edit, delete }
 
 class _StatItem extends StatelessWidget {
   const _StatItem({

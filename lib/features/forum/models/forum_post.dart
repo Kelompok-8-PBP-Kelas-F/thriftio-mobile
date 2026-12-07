@@ -66,6 +66,36 @@ class ForumPost {
   String get authorHandle =>
       authorUsername.startsWith('@') ? authorUsername : '@$authorUsername';
 
+  ForumPost copyWith({
+    String? title,
+    String? content,
+    String? category,
+    String? categoryCode,
+    String? imageUrl,
+    String? imageCaption,
+    int? totalLikes,
+    int? totalComments,
+    bool? isLiked,
+  }) {
+    return ForumPost(
+      id: id,
+      detailUrl: detailUrl,
+      authorUsername: authorUsername,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      category: category ?? this.category,
+      categoryCode: categoryCode ?? this.categoryCode,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageCaption: imageCaption ?? this.imageCaption,
+      imageCount: imageCount,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      totalLikes: totalLikes ?? this.totalLikes,
+      totalComments: totalComments ?? this.totalComments,
+      isLiked: isLiked ?? this.isLiked,
+    );
+  }
+
   /// Format waktu relatif singkat dalam Bahasa Indonesia.
   String formatRelativeTime({DateTime? now}) {
     final reference = (now ?? DateTime.now()).toUtc();
@@ -112,4 +142,41 @@ enum ForumCategoryFilter {
 
   final String label;
   final String? categoryCode;
+
+  static const List<ForumCategoryFilter> editableCategories = [
+    discussion,
+    question,
+    ootd,
+    inspo,
+  ];
+}
+
+class ForumPostInput {
+  const ForumPostInput({
+    required this.title,
+    required this.content,
+    required this.category,
+    this.imageUrl,
+    this.imageCaption,
+  });
+
+  final String title;
+  final String content;
+  final String category;
+  final String? imageUrl;
+  final String? imageCaption;
+
+  Map<String, dynamic> toJson() {
+    final trimmedImageUrl = imageUrl?.trim();
+    final trimmedCaption = imageCaption?.trim();
+    return {
+      'title': title.trim(),
+      'content': content.trim(),
+      'category': category.trim().toUpperCase(),
+      'image_url':
+          (trimmedImageUrl == null || trimmedImageUrl.isEmpty) ? null : trimmedImageUrl,
+      'image_caption':
+          (trimmedCaption == null || trimmedCaption.isEmpty) ? '' : trimmedCaption,
+    };
+  }
 }

@@ -29,40 +29,7 @@ class OnboardingPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 30,
-                          height: 30,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: c.mustard,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: c.border, width: 1.5),
-                          ),
-                          child: const Text(
-                            't.',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              height: 1,
-                              color: AppColors.ink,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Thrift.io',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: c.textOnHero,
-                          ),
-                        ),
-                      ],
-                    ),
+                    ThriftioLogo(textColor: c.textOnHero),
                     const SizedBox(height: 16),
                     Wrap(
                       spacing: 8,

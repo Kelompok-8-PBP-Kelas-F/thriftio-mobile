@@ -3,17 +3,23 @@ class AuthUser {
     required this.id,
     required this.username,
     required this.email,
+    this.isSuperuser = false,
+    this.isStaff = false,
   });
 
   final int id;
   final String username;
   final String email;
+  final bool isSuperuser;
+  final bool isStaff;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
       id: (json['id'] as num?)?.toInt() ?? 0,
       username: json['username']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
+      isSuperuser: json['is_superuser'] == true,
+      isStaff: json['is_staff'] == true,
     );
   }
 }
