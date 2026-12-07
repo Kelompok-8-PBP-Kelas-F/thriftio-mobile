@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/forum/models/forum_post.dart';
+import 'package:thriftio_mobile/features/forum/widgets/forum_network_image.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
 
 class ForumPostCard extends StatelessWidget {
@@ -113,24 +114,7 @@ class ForumPostCard extends StatelessWidget {
           ],
           if (post.imageUrl != null) ...[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                width: double.infinity,
-                constraints: const BoxConstraints(maxHeight: 180),
-                decoration: BoxDecoration(
-                  color: c.surfaceAlt,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: c.border, width: 1.2),
-                ),
-                child: Image.network(
-                  post.imageUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
-                ),
-              ),
-            ),
+            ForumNetworkImage(imageUrl: post.imageUrl!, height: 180),
           ],
           const SizedBox(height: 10),
           Row(
