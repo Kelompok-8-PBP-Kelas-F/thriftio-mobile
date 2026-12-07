@@ -143,6 +143,30 @@ class ForumService {
     }
   }
 
+  Future<ForumLikeResult> toggleLike(String postId) async {
+    final uri = Uri.parse('$baseUrl/api/v1/forum/posts/$postId/like/');
+    final response = await _client.post(uri, headers: _headers());
+
+    if (response.statusCode != 200) {
+      throw ForumServiceException(
+        _extractErrorMessage(
+          response,
+          'Gagal memperbarui suka (HTTP ${response.statusCode}).',
+        ),
+      );
+    }
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const ForumServiceException('Format respons like tidak valid.');
+    }
+
+    return ForumLikeResult(
+      liked: decoded['liked'] == true,
+      totalLikes: (decoded['total_likes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   Future<ForumCommentsPageData> fetchComments(
     String postId, {
     String sort = 'newest',
@@ -284,6 +308,16 @@ class ForumService {
       _client.close();
     }
   }
+}
+
+class ForumLikeResult {
+  const ForumLikeResult({
+    required this.liked,
+    required this.totalLikes,
+  });
+
+  final bool liked;
+  final int totalLikes;
 }
 
 class ForumServiceException implements Exception {

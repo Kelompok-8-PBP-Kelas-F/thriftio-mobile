@@ -9,12 +9,14 @@ class ForumPostCard extends StatelessWidget {
     super.key,
     required this.post,
     this.onTap,
+    this.onLike,
     this.onEdit,
     this.onDelete,
   });
 
   final ForumPost post;
   final VoidCallback? onTap;
+  final VoidCallback? onLike;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -119,15 +121,25 @@ class ForumPostCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              _StatItem(
-                icon: post.isLiked
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                iconColor: post.isLiked ? c.accent : c.textPrimary,
-                textColor: post.isLiked ? c.accent : c.textSecondary,
-                label: '${post.totalLikes} suka',
+              InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: onLike,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: _StatItem(
+                    icon: post.isLiked
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    iconColor: post.isLiked ? c.accent : c.textPrimary,
+                    textColor: post.isLiked ? c.accent : c.textSecondary,
+                    label: '${post.totalLikes} suka',
+                  ),
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               _StatItem(
                 icon: Icons.chat_bubble_outline_rounded,
                 iconColor: c.textPrimary,

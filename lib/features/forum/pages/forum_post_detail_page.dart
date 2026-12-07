@@ -28,6 +28,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   String _sort = 'newest';
   bool _isLoading = true;
   bool _isSubmitting = false;
+  bool _isTogglingLike = false;
   String? _errorMessage;
 
   @override
@@ -152,6 +153,29 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
       final message = e is ForumServiceException
           ? e.message
           : 'Gagal menghapus komentar.';
+      _showSnackBar(message);
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    if (_isTogglingLike) return;
+    setState(() => _isTogglingLike = true);
+    try {
+      final result = await widget.service.toggleLike(_post.id);
+      if (!mounted) return;
+      setState(() {
+        _post = _post.copyWith(
+          isLiked: result.liked,
+          totalLikes: result.totalLikes,
+        );
+        _isTogglingLike = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isTogglingLike = false);
+      final message = e is ForumServiceException
+          ? e.message
+          : 'Gagal memperbarui suka.';
       _showSnackBar(message);
     }
   }
@@ -310,43 +334,47 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: c.surfaceAlt,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: c.border,
-                                    width: 1.2,
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: _isTogglingLike ? null : _toggleLike,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      _post.isLiked
-                                          ? Icons.favorite_rounded
-                                          : Icons.favorite_border_rounded,
-                                      size: 14,
-                                      color: _post.isLiked
-                                          ? c.accent
-                                          : c.textPrimary,
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceAlt,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: c.border,
+                                      width: 1.2,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${_post.totalLikes} Suka',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _post.isLiked
+                                            ? Icons.favorite_rounded
+                                            : Icons.favorite_border_rounded,
+                                        size: 14,
                                         color: _post.isLiked
                                             ? c.accent
                                             : c.textPrimary,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${_post.totalLikes} Suka',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: _post.isLiked
+                                              ? c.accent
+                                              : c.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
