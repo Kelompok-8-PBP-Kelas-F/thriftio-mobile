@@ -116,7 +116,11 @@ class ForumPostCard extends StatelessWidget {
           ],
           if (post.imageUrl != null) ...[
             const SizedBox(height: 10),
-            ForumNetworkImage(imageUrl: post.imageUrl!, height: 180),
+            ForumNetworkImage(
+              imageUrl: post.imageUrl!,
+              caption: post.imageCaption,
+              height: 180,
+            ),
           ],
           const SizedBox(height: 10),
           Row(

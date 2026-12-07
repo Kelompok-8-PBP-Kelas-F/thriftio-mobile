@@ -316,6 +316,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                             const SizedBox(height: 12),
                             ForumNetworkImage(
                               imageUrl: _post.imageUrl!,
+                              caption: _post.imageCaption,
                               height: 220,
                             ),
                             if (_post.imageCaption != null &&

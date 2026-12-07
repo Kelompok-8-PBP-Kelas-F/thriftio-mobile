@@ -1,23 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/forum/widgets/forum_image_viewer.dart';
 import 'package:web/web.dart' as web;
 
 /// Pada Flutter Web (CanvasKit), `Image.network` membutuhkan header CORS dari
 /// server gambar eksternal. Menggunakan HTML `<div>` + `<img>` dengan
-/// `referrerPolicy = 'no-referrer'` via `HtmlElementView.fromTagName` membuat
-/// semua URL gambar eksternal (termasuk CDN seperti LinkedIn) tampil tanpa
-/// terblokir CORS dan tanpa tertutup layer CanvasKit.
+/// `referrerPolicy = 'no-referrer'` dan `object-fit: contain` via
+/// `HtmlElementView.fromTagName` membuat gambar fit ke batas vertikal tanpa
+/// terpotong dan tampil tanpa terblokir CORS.
 class ForumNetworkImage extends StatelessWidget {
   const ForumNetworkImage({
     super.key,
     required this.imageUrl,
+    this.caption,
     this.height = 180,
     this.borderRadius = 10,
+    this.enablePreviewOnTap = true,
+    this.interactiveZoom = false,
   });
 
   final String imageUrl;
+  final String? caption;
   final double height;
   final double borderRadius;
+  final bool enablePreviewOnTap;
+  final bool interactiveZoom;
 
   String _toCssHex(Color color) {
     final r = (color.r * 255).round().toRadixString(16).padLeft(2, '0');
@@ -32,16 +39,19 @@ class ForumNetworkImage extends StatelessWidget {
     final borderHex = _toCssHex(c.border);
     final bgHex = _toCssHex(c.surfaceAlt);
 
-    return SizedBox(
+    final platformImage = SizedBox(
       width: double.infinity,
       height: height,
       child: HtmlElementView.fromTagName(
-        key: ValueKey('$imageUrl|$borderHex|$bgHex'),
+        key: ValueKey('$imageUrl|$borderHex|$bgHex|$height'),
         tagName: 'div',
         onElementCreated: (Object element) {
           final div = element as web.HTMLDivElement;
           div.style.width = '100%';
           div.style.height = '100%';
+          div.style.display = 'flex';
+          div.style.alignItems = 'center';
+          div.style.justifyContent = 'center';
           div.style.overflow = 'hidden';
           div.style.borderRadius = '${borderRadius}px';
           div.style.boxSizing = 'border-box';
@@ -53,14 +63,31 @@ class ForumNetworkImage extends StatelessWidget {
             ..src = imageUrl
             ..alt = 'Foto thread forum'
             ..referrerPolicy = 'no-referrer';
-          img.style.width = '100%';
+          img.style.maxWidth = '100%';
+          img.style.maxHeight = '100%';
           img.style.height = '100%';
-          img.style.objectFit = 'cover';
+          img.style.width = 'auto';
+          img.style.objectFit = 'contain';
           img.style.display = 'block';
           img.style.pointerEvents = 'none';
 
           div.append(img);
         },
+      ),
+    );
+
+    if (!enablePreviewOnTap) return platformImage;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showForumImageViewer(
+          context,
+          imageUrl: imageUrl,
+          caption: caption,
+        ),
+        child: platformImage,
       ),
     );
   }
