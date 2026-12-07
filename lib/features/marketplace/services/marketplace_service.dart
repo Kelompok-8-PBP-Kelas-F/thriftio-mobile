@@ -104,7 +104,7 @@ class MarketplaceService {
     final rawCategories = json is List
         ? json
         : json is Map<String, dynamic>
-        ? json['results']
+        ? json['results'] ?? json['categories']
         : null;
     if (rawCategories is! List) {
       throw const MarketplaceApiException(_defaultError);

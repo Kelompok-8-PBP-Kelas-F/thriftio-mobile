@@ -27,7 +27,7 @@ void main() {
   };
 
   test(
-    'fetchItems sends public filters and parses paginated results',
+    'fetchItems sends public filters and parses deployed pagination envelope',
     () async {
       final client = MockClient((request) async {
         expect(request.method, 'GET');
@@ -43,9 +43,12 @@ void main() {
         return http.Response(
           jsonEncode({
             'count': 21,
-            'next': 'https://example.test/api/v1/marketplace/items/?page=3',
-            'previous': 'https://example.test/api/v1/marketplace/items/?page=1',
-            'results': [itemJson],
+            'num_pages': 3,
+            'page': 2,
+            'page_size': 10,
+            'has_next': true,
+            'has_prev': true,
+            'items': [itemJson],
           }),
           200,
         );
@@ -75,13 +78,16 @@ void main() {
     },
   );
 
-  test('fetchCategories parses the category endpoint response', () async {
+  test('fetchCategories parses the deployed category envelope', () async {
     final client = MockClient((request) async {
       expect(request.url.path, '/api/v1/marketplace/categories/');
       return http.Response(
-        jsonEncode([
-          {'id': 1, 'name': 'Jacket'},
-        ]),
+        jsonEncode({
+          'count': 1,
+          'categories': [
+            {'id': 1, 'name': 'Jacket'},
+          ],
+        }),
         200,
       );
     });

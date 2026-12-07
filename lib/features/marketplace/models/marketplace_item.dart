@@ -143,16 +143,22 @@ class MarketplaceItemPage {
         hasNext: false,
       );
     }
-    if (json is! Map<String, dynamic> || json['results'] is! List) {
+    if (json is! Map<String, dynamic>) {
       throw const FormatException('Marketplace item list data is invalid.');
     }
 
-    final results = json['results'] as List;
+    final rawItems = json['results'] ?? json['items'];
+    if (rawItems is! List) {
+      throw const FormatException('Marketplace item list data is invalid.');
+    }
+
+    final items = rawItems;
     final rawCount = json['count'];
+    final rawHasNext = json['has_next'];
     return MarketplaceItemPage(
-      items: _parseItems(results, baseUri: baseUri),
-      totalCount: rawCount is num ? rawCount.toInt() : results.length,
-      hasNext: json['next'] != null,
+      items: _parseItems(items, baseUri: baseUri),
+      totalCount: rawCount is num ? rawCount.toInt() : items.length,
+      hasNext: rawHasNext is bool ? rawHasNext : json['next'] != null,
     );
   }
 }
