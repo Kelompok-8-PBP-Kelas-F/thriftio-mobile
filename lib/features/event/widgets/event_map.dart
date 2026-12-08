@@ -9,10 +9,18 @@ import 'package:thriftio_mobile/features/event/models/event.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class EventMap extends StatefulWidget {
-  const EventMap({super.key, required this.events, this.isActive = true});
+  const EventMap({
+    super.key,
+    required this.events,
+    this.isActive = true,
+    this.onEventSelected,
+    this.onUserLocationChanged,
+  });
 
   final List<Event> events;
   final bool isActive;
+  final ValueChanged<Event>? onEventSelected;
+  final ValueChanged<LatLng>? onUserLocationChanged;
 
   @override
   State<EventMap> createState() => _EventMapState();
@@ -76,6 +84,7 @@ class _EventMapState extends State<EventMap> {
 
       final location = LatLng(position.latitude, position.longitude);
       setState(() => _userLocation = location);
+      widget.onUserLocationChanged?.call(location);
       if (_mapReady) _mapController.move(location, 12);
     } on TimeoutException {
       _showLocationMessage(
@@ -152,6 +161,14 @@ class _EventMapState extends State<EventMap> {
                     ),
                     MarkerLayer(
                       markers: [
+                        if (userLocation != null)
+                          Marker(
+                            key: const ValueKey('current-user-location'),
+                            point: userLocation,
+                            width: 28,
+                            height: 28,
+                            child: const _UserLocationMarker(),
+                          ),
                         for (
                           var index = 0;
                           index < eventsWithCoordinates.length;
@@ -167,15 +184,12 @@ class _EventMapState extends State<EventMap> {
                             child: _EventMarker(
                               number: index + 1,
                               selected: index == 1,
+                              onTap: widget.onEventSelected == null
+                                  ? null
+                                  : () => widget.onEventSelected!(
+                                      eventsWithCoordinates[index],
+                                    ),
                             ),
-                          ),
-                        if (userLocation != null)
-                          Marker(
-                            key: const ValueKey('current-user-location'),
-                            point: userLocation,
-                            width: 28,
-                            height: 28,
-                            child: const _UserLocationMarker(),
                           ),
                       ],
                     ),
@@ -258,10 +272,15 @@ Future<void> _openOpenStreetMapCopyright(BuildContext context) async {
 }
 
 class _EventMarker extends StatelessWidget {
-  const _EventMarker({required this.number, required this.selected});
+  const _EventMarker({
+    required this.number,
+    required this.selected,
+    this.onTap,
+  });
 
   final int number;
   final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -271,28 +290,32 @@ class _EventMarker extends StatelessWidget {
       message: 'Event $number',
       child: Semantics(
         label: 'Lokasi event $number',
-        child: Container(
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? c.hero : c.accent,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.ink, width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: c.shadow,
-                offset: const Offset(1.5, 1.5),
-                blurRadius: 0,
+        button: onTap != null,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? c.hero : c.accent,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.ink, width: 1.2),
+              boxShadow: [
+                BoxShadow(
+                  color: c.shadow,
+                  offset: const Offset(1.5, 1.5),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: Text(
+              '$number',
+              style: TextStyle(
+                color: selected ? c.textOnHero : c.textOnAccent,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
               ),
-            ],
-          ),
-          child: Text(
-            '$number',
-            style: TextStyle(
-              color: selected ? c.textOnHero : c.textOnAccent,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
             ),
           ),
         ),

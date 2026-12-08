@@ -10,6 +10,10 @@ void main() {
     'id': '4c4a0d4c-82c1-4f4f-9ab1-74e64d831e1d',
     'name': 'Bazar Preloved Depok',
     'category': 'Thrift/Bazaar',
+    'organizer_name': 'Depok Thrift',
+    'description': 'Bazar pakaian preloved.',
+    'rules': 'Datang tepat waktu.',
+    'preparation_notes': 'Bawa totebag.',
     'date': '2026-10-03',
     'time': '09:00:00',
     'end_time': '17:00:00',
@@ -48,6 +52,10 @@ void main() {
       expect(events.single.latitude, -6.372);
       expect(events.single.longitude, 106.834);
       expect(events.single.attendeeCount, 38);
+      expect(events.single.organizerName, 'Depok Thrift');
+      expect(events.single.description, 'Bazar pakaian preloved.');
+      expect(events.single.rules, 'Datang tepat waktu.');
+      expect(events.single.preparationNotes, 'Bawa totebag.');
       expect(events.single.hasCoordinates, isTrue);
       service.dispose();
     },

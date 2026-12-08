@@ -3,6 +3,10 @@ class Event {
     required this.id,
     required this.name,
     required this.category,
+    this.organizerName = 'Penyelenggara',
+    this.description = '',
+    this.rules = '',
+    this.preparationNotes = '',
     required this.date,
     required this.time,
     required this.endTime,
@@ -17,6 +21,10 @@ class Event {
   final String id;
   final String name;
   final String category;
+  final String organizerName;
+  final String description;
+  final String rules;
+  final String preparationNotes;
   final DateTime date;
   final String time;
   final String? endTime;
@@ -52,6 +60,10 @@ class Event {
       id: id,
       name: _requiredString(json['name'], 'name'),
       category: _requiredString(json['category'], 'category'),
+      organizerName: _optionalString(json['organizer_name']) ?? 'Penyelenggara',
+      description: _optionalString(json['description']) ?? '',
+      rules: _optionalString(json['rules']) ?? '',
+      preparationNotes: _optionalString(json['preparation_notes']) ?? '',
       date: parsedDate,
       time: _requiredString(json['time'], 'time'),
       endTime: _optionalString(json['end_time']),

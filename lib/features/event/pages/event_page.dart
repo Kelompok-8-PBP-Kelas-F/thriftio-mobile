@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/event/models/event.dart';
+import 'package:thriftio_mobile/features/event/pages/event_detail_page.dart';
 import 'package:thriftio_mobile/features/event/services/event_service.dart';
 import 'package:thriftio_mobile/features/event/widgets/event_map.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
@@ -20,6 +22,7 @@ class _EventPageState extends State<EventPage> {
   late final EventService _service;
   late final bool _ownsService;
   List<Event> _events = const [];
+  LatLng? _userLocation;
   String? _errorMessage;
   bool _isLoading = false;
   bool _hasLoaded = false;
@@ -70,6 +73,15 @@ class _EventPageState extends State<EventPage> {
     }
   }
 
+  void _openEventDetails(Event event) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            EventDetailPage(event: event, userLocation: _userLocation),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.thriftColors;
@@ -77,7 +89,13 @@ class _EventPageState extends State<EventPage> {
     var mapNumber = 0;
     for (final event in _events) {
       final eventMapNumber = event.hasCoordinates ? ++mapNumber : null;
-      eventCards.add(_EventCard(event: event, mapNumber: eventMapNumber));
+      eventCards.add(
+        _EventCard(
+          event: event,
+          mapNumber: eventMapNumber,
+          onTap: () => _openEventDetails(event),
+        ),
+      );
     }
 
     return Scaffold(
@@ -91,7 +109,14 @@ class _EventPageState extends State<EventPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
-              EventMap(events: _events, isActive: widget.isActive),
+              EventMap(
+                events: _events,
+                isActive: widget.isActive,
+                onEventSelected: _openEventDetails,
+                onUserLocationChanged: (location) {
+                  if (mounted) setState(() => _userLocation = location);
+                },
+              ),
               const SizedBox(height: 18),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -133,10 +158,15 @@ class _EventPageState extends State<EventPage> {
 }
 
 class _EventCard extends StatelessWidget {
-  const _EventCard({required this.event, required this.mapNumber});
+  const _EventCard({
+    required this.event,
+    required this.mapNumber,
+    required this.onTap,
+  });
 
   final Event event;
   final int? mapNumber;
+  final VoidCallback onTap;
 
   static const _months = [
     'JAN',
@@ -173,6 +203,7 @@ class _EventCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: NeoCard(
+        onTap: onTap,
         padding: const EdgeInsets.all(10),
         backgroundColor: c.surface,
         borderRadius: 14,
