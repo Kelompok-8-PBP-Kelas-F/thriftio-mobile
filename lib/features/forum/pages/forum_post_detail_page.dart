@@ -3,6 +3,7 @@ import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/forum/models/forum_comment.dart';
 import 'package:thriftio_mobile/features/forum/models/forum_post.dart';
 import 'package:thriftio_mobile/features/forum/services/forum_service.dart';
+import 'package:thriftio_mobile/features/forum/widgets/forum_network_image.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
 
 class ForumPostDetailPage extends StatefulWidget {
@@ -27,6 +28,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   String _sort = 'newest';
   bool _isLoading = true;
   bool _isSubmitting = false;
+  bool _isTogglingLike = false;
   String? _errorMessage;
 
   @override
@@ -151,6 +153,29 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
       final message = e is ForumServiceException
           ? e.message
           : 'Gagal menghapus komentar.';
+      _showSnackBar(message);
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    if (_isTogglingLike) return;
+    setState(() => _isTogglingLike = true);
+    try {
+      final result = await widget.service.toggleLike(_post.id);
+      if (!mounted) return;
+      setState(() {
+        _post = _post.copyWith(
+          isLiked: result.liked,
+          totalLikes: result.totalLikes,
+        );
+        _isTogglingLike = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isTogglingLike = false);
+      final message = e is ForumServiceException
+          ? e.message
+          : 'Gagal memperbarui suka.';
       _showSnackBar(message);
     }
   }
@@ -289,28 +314,11 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                           ],
                           if (_post.imageUrl != null) ...[
                             const SizedBox(height: 12),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Container(
-                                width: double.infinity,
-                                constraints: const BoxConstraints(
-                                  maxHeight: 220,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: c.surfaceAlt,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: c.border,
-                                    width: 1.2,
-                                  ),
-                                ),
-                                child: Image.network(
-                                  _post.imageUrl!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const SizedBox.shrink(),
-                                ),
-                              ),
+                            ForumNetworkImage(
+                              imageUrl: _post.imageUrl!,
+                              caption: _post.imageCaption,
+                              height: 220,
+                              hugImageBounds: true,
                             ),
                             if (_post.imageCaption != null &&
                                 _post.imageCaption!.isNotEmpty) ...[
@@ -328,43 +336,47 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: c.surfaceAlt,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: c.border,
-                                    width: 1.2,
+                              InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: _isTogglingLike ? null : _toggleLike,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      _post.isLiked
-                                          ? Icons.favorite_rounded
-                                          : Icons.favorite_border_rounded,
-                                      size: 14,
-                                      color: _post.isLiked
-                                          ? c.accent
-                                          : c.textPrimary,
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceAlt,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: c.border,
+                                      width: 1.2,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${_post.totalLikes} Suka',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _post.isLiked
+                                            ? Icons.favorite_rounded
+                                            : Icons.favorite_border_rounded,
+                                        size: 14,
                                         color: _post.isLiked
                                             ? c.accent
                                             : c.textPrimary,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${_post.totalLikes} Suka',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: _post.isLiked
+                                              ? c.accent
+                                              : c.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),

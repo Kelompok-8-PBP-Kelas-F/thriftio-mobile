@@ -187,6 +187,30 @@ class _ForumPageState extends State<ForumPage> {
     }
   }
 
+  Future<void> _toggleLike(ForumPost post) async {
+    try {
+      final result = await _service.toggleLike(post.id);
+      if (!mounted) return;
+      setState(() {
+        _posts = [
+          for (final item in _posts)
+            item.id == post.id
+                ? item.copyWith(
+                    isLiked: result.liked,
+                    totalLikes: result.totalLikes,
+                  )
+                : item,
+        ];
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final message = e is ForumServiceException
+          ? e.message
+          : 'Gagal memperbarui suka.';
+      _showSnackBar(message);
+    }
+  }
+
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -333,6 +357,7 @@ class _ForumPageState extends State<ForumPage> {
           return ForumPostCard(
             post: post,
             onTap: () => _openDetail(post),
+            onLike: () => _toggleLike(post),
             onEdit: canManage ? () => _openEditForm(post) : null,
             onDelete: canManage ? () => _confirmAndDelete(post) : null,
           );

@@ -44,6 +44,7 @@ class _OutfitBuilderPageState extends State<OutfitBuilderPage> {
     final images = _images[category]!;
     if (selected == null || images.isEmpty) return;
 
+    HapticFeedback.selectionClick();
     setState(() {
       _selectedItems[category] =
           (selected + direction + images.length) % images.length;
@@ -79,6 +80,7 @@ class _OutfitBuilderPageState extends State<OutfitBuilderPage> {
         return;
       }
 
+      HapticFeedback.selectionClick();
       setState(() {
         final images = _images[category]!;
         images.add(_OutfitImage(name: file.name, bytes: bytes));
@@ -102,6 +104,7 @@ class _OutfitBuilderPageState extends State<OutfitBuilderPage> {
     final selected = _selectedItems[category];
     if (selected == null) return;
 
+    HapticFeedback.selectionClick();
     final images = [..._images[category]!];
     images.removeAt(selected);
     setState(() {

@@ -476,4 +476,54 @@ void main() {
     regularController.dispose();
     superuserController.dispose();
   });
+
+  testWidgets('ForumPage dan ForumPostDetailPage mendukung toggle like', (
+    tester,
+  ) async {
+    const postId = '0f62ac98-ff69-44d4-8d03-0a2ac3823751';
+    var liked = true;
+    var totalLikes = 34;
+
+    final mockClient = MockClient((request) async {
+      if (request.method == 'GET' && request.url.path == '/api/v1/forum/posts/') {
+        return http.Response(
+          jsonEncode(samplePostsJson),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.method == 'POST' &&
+          request.url.path == '/api/v1/forum/posts/$postId/like/') {
+        expect(request.headers['Authorization'], 'Token test-token');
+        liked = !liked;
+        totalLikes += liked ? 1 : -1;
+        return http.Response(
+          jsonEncode({
+            'message': liked ? 'Post liked' : 'Post unliked',
+            'liked': liked,
+            'total_likes': totalLikes,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      return http.Response('Not Found', 404);
+    });
+
+    final service = ForumService(client: mockClient, authToken: 'test-token');
+    await tester.pumpWidget(buildTestApp(service));
+    await tester.pumpAndSettle();
+
+    expect(find.text('34 suka'), findsOneWidget);
+
+    await tester.tap(find.text('34 suka'));
+    await tester.pumpAndSettle();
+    expect(find.text('33 suka'), findsOneWidget);
+
+    await tester.tap(find.text('33 suka'));
+    await tester.pumpAndSettle();
+    expect(find.text('34 suka'), findsOneWidget);
+  });
 }

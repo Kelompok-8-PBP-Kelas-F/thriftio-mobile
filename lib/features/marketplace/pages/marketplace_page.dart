@@ -1,10 +1,12 @@
 import 'dart:async';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/routes.dart';
 import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
 import 'package:thriftio_mobile/features/marketplace/models/marketplace_item.dart';
+import 'package:thriftio_mobile/features/marketplace/pages/marketplace_profile_page.dart';
 import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
 import 'package:thriftio_mobile/features/marketplace/widgets/seller_inventory_sheet.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
@@ -128,6 +130,27 @@ class _MarketplacePageState extends State<MarketplacePage> {
     );
   }
 
+  void _openMarketplaceProfile() {
+    final token = _authToken;
+    if (token == null || token.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Login untuk membuka profil marketplace.'),
+          action: SnackBarAction(
+            label: 'Login',
+            onPressed: () => Navigator.of(context).pushNamed(AppRoutes.login),
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => MarketplaceProfilePage(service: _service),
+      ),
+    );
+  }
+
   void _showWishlist() {
     final token = _authToken;
     if (token == null || token.isEmpty) {
@@ -218,6 +241,14 @@ class _MarketplacePageState extends State<MarketplacePage> {
                 ),
               ),
             ),
+            NeoButton(
+              label: 'Toko Saya',
+              icon: Icons.storefront_outlined,
+              compact: true,
+              variant: NeoButtonVariant.mustard,
+              onPressed: _openMarketplaceProfile,
+            ),
+            const SizedBox(width: 4),
             IconButton(
               onPressed: _showWishlist,
               tooltip: 'Wishlist',

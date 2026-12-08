@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/forum/models/forum_post.dart';
+import 'package:thriftio_mobile/features/forum/widgets/forum_network_image.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
 
 class ForumPostCard extends StatelessWidget {
@@ -8,12 +9,14 @@ class ForumPostCard extends StatelessWidget {
     super.key,
     required this.post,
     this.onTap,
+    this.onLike,
     this.onEdit,
     this.onDelete,
   });
 
   final ForumPost post;
   final VoidCallback? onTap;
+  final VoidCallback? onLike;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -113,37 +116,34 @@ class ForumPostCard extends StatelessWidget {
           ],
           if (post.imageUrl != null) ...[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                width: double.infinity,
-                constraints: const BoxConstraints(maxHeight: 180),
-                decoration: BoxDecoration(
-                  color: c.surfaceAlt,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: c.border, width: 1.2),
-                ),
-                child: Image.network(
-                  post.imageUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
-                ),
-              ),
+            ForumNetworkImage(
+              imageUrl: post.imageUrl!,
+              caption: post.imageCaption,
+              height: 180,
             ),
           ],
           const SizedBox(height: 10),
           Row(
             children: [
-              _StatItem(
-                icon: post.isLiked
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                iconColor: post.isLiked ? c.accent : c.textPrimary,
-                textColor: post.isLiked ? c.accent : c.textSecondary,
-                label: '${post.totalLikes} suka',
+              InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: onLike,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: _StatItem(
+                    icon: post.isLiked
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    iconColor: post.isLiked ? c.accent : c.textPrimary,
+                    textColor: post.isLiked ? c.accent : c.textSecondary,
+                    label: '${post.totalLikes} suka',
+                  ),
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               _StatItem(
                 icon: Icons.chat_bubble_outline_rounded,
                 iconColor: c.textPrimary,
