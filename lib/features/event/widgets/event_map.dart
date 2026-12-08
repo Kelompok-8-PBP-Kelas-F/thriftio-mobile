@@ -5,11 +5,13 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/event/models/event.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class EventMap extends StatefulWidget {
-  const EventMap({super.key, this.isActive = true});
+  const EventMap({super.key, required this.events, this.isActive = true});
 
+  final List<Event> events;
   final bool isActive;
 
   @override
@@ -104,6 +106,9 @@ class _EventMapState extends State<EventMap> {
   Widget build(BuildContext context) {
     final c = context.thriftColors;
     final userLocation = _userLocation;
+    final eventsWithCoordinates = widget.events
+        .where((event) => event.hasCoordinates)
+        .toList(growable: false);
 
     return AspectRatio(
       aspectRatio: 1.8,
@@ -149,11 +154,14 @@ class _EventMapState extends State<EventMap> {
                       markers: [
                         for (
                           var index = 0;
-                          index < _eventLocations.length;
+                          index < eventsWithCoordinates.length;
                           index++
                         )
                           Marker(
-                            point: _eventLocations[index].point,
+                            point: LatLng(
+                              eventsWithCoordinates[index].latitude!,
+                              eventsWithCoordinates[index].longitude!,
+                            ),
                             width: 34,
                             height: 34,
                             child: _EventMarker(
@@ -248,18 +256,6 @@ Future<void> _openOpenStreetMapCopyright(BuildContext context) async {
     );
   }
 }
-
-class _EventLocation {
-  const _EventLocation({required this.point});
-
-  final LatLng point;
-}
-
-const _eventLocations = [
-  _EventLocation(point: LatLng(-6.372, 106.834)),
-  _EventLocation(point: LatLng(-6.260, 106.813)),
-  _EventLocation(point: LatLng(-6.363, 106.826)),
-];
 
 class _EventMarker extends StatelessWidget {
   const _EventMarker({required this.number, required this.selected});

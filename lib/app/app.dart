@@ -7,6 +7,7 @@ import 'package:thriftio_mobile/features/auth/pages/login_page.dart';
 import 'package:thriftio_mobile/features/auth/pages/onboarding_page.dart';
 import 'package:thriftio_mobile/features/auth/pages/register_page.dart';
 import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
+import 'package:thriftio_mobile/features/event/services/event_service.dart';
 import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
 import 'package:thriftio_mobile/features/profile/pages/profile_page.dart';
 
@@ -15,11 +16,13 @@ class ThriftioApp extends StatefulWidget {
     super.key,
     this.authController,
     this.marketplaceService,
+    this.eventService,
     this.initialRoute,
   });
 
   final AuthController? authController;
   final MarketplaceService? marketplaceService;
+  final EventService? eventService;
   final String? initialRoute;
 
   @override
@@ -59,8 +62,10 @@ class _ThriftioAppState extends State<ThriftioApp> {
               initialRoute: widget.initialRoute ?? AppRoutes.root,
               routes: {
                 AppRoutes.root: (_) => const OnboardingPage(),
-                AppRoutes.home: (_) =>
-                    MainShell(marketplaceService: widget.marketplaceService),
+                AppRoutes.home: (_) => MainShell(
+                  marketplaceService: widget.marketplaceService,
+                  eventService: widget.eventService,
+                ),
                 AppRoutes.login: (_) => const LoginPage(),
                 AppRoutes.register: (_) => const RegisterPage(),
                 AppRoutes.profile: (_) => const ProfilePage(),
