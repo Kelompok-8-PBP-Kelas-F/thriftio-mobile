@@ -62,6 +62,28 @@ void main() {
     },
   );
 
+  test('fetchEvents sends authentication for per-user registration state', () async {
+    final client = MockClient((request) async {
+      expect(request.headers['Authorization'], 'Token session-token');
+      return http.Response(
+        jsonEncode({
+          'count': 1,
+          'events': [{...eventJson, 'is_attending': true}],
+        }),
+        200,
+      );
+    });
+    final service = EventService(
+      client: client,
+      authTokenProvider: () => 'session-token',
+    );
+
+    final events = await service.fetchEvents();
+
+    expect(events.single.isAttending, isTrue);
+    service.dispose();
+  });
+
   test('events without coordinates remain in the response list', () async {
     final client = MockClient(
       (_) async => http.Response(
@@ -176,6 +198,37 @@ void main() {
         ),
       ),
     );
+    service.dispose();
+  });
+
+  test('registerForEvent sends join action and parses registration state', () async {
+    const eventId = '4c4a0d4c-82c1-4f4f-9ab1-74e64d831e1d';
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/events/$eventId/registration/');
+      expect(request.headers['Authorization'], 'Token session-token');
+      expect(jsonDecode(request.body), {'action': 'join'});
+      return http.Response(
+        jsonEncode({
+          'message': 'Kamu berhasil terdaftar pada event ini.',
+          'is_attending': true,
+          'attendee_count': 39,
+          'is_full': false,
+        }),
+        200,
+      );
+    });
+    final service = EventService(
+      client: client,
+      baseUrl: 'https://example.test',
+      authTokenProvider: () => 'session-token',
+    );
+
+    final result = await service.registerForEvent(eventId, join: true);
+
+    expect(result.isAttending, isTrue);
+    expect(result.attendeeCount, 39);
+    expect(result.isFull, isFalse);
     service.dispose();
   });
 }

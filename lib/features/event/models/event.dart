@@ -16,6 +16,7 @@ class Event {
     required this.registrationFee,
     required this.maxAttendees,
     required this.attendeeCount,
+    this.isAttending = false,
     required this.latitude,
     required this.longitude,
   });
@@ -34,10 +35,31 @@ class Event {
   final double registrationFee;
   final int? maxAttendees;
   final int attendeeCount;
+  final bool isAttending;
   final double? latitude;
   final double? longitude;
 
   bool get hasCoordinates => latitude != null && longitude != null;
+
+  Event copyWith({int? attendeeCount, bool? isAttending}) => Event(
+    id: id,
+    name: name,
+    category: category,
+    organizerName: organizerName,
+    description: description,
+    rules: rules,
+    preparationNotes: preparationNotes,
+    date: date,
+    time: time,
+    endTime: endTime,
+    location: location,
+    registrationFee: registrationFee,
+    maxAttendees: maxAttendees,
+    attendeeCount: attendeeCount ?? this.attendeeCount,
+    isAttending: isAttending ?? this.isAttending,
+    latitude: latitude,
+    longitude: longitude,
+  );
 
   factory Event.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -76,6 +98,7 @@ class Event {
       ),
       maxAttendees: _optionalInt(json['max_attendees'], 'max_attendees'),
       attendeeCount: _requiredInt(json['attendee_count'], 'attendee_count'),
+      isAttending: json['is_attending'] == true,
       latitude: latitude,
       longitude: longitude,
     );

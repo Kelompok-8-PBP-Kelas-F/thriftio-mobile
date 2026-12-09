@@ -7,9 +7,17 @@ import 'package:thriftio_mobile/app/api_config.dart';
 import 'package:thriftio_mobile/features/event/models/event.dart';
 
 class EventApiException implements Exception {
-  const EventApiException(this.message);
+  const EventApiException(
+    this.message, {
+    this.attendeeCount,
+    this.isAttending,
+    this.isFull,
+  });
 
   final String message;
+  final int? attendeeCount;
+  final bool? isAttending;
+  final bool? isFull;
 
   @override
   String toString() => message;
@@ -34,9 +42,17 @@ class EventService {
 
   Future<List<Event>> fetchEvents() async {
     late final http.Response response;
+    final token = authTokenProvider?.call()?.trim();
     try {
       response = await _client
-          .get(_endpoint, headers: const {'Accept': 'application/json'})
+          .get(
+            _endpoint,
+            headers: {
+              'Accept': 'application/json',
+              if (token != null && token.isNotEmpty)
+                'Authorization': 'Token $token',
+            },
+          )
           .timeout(_timeout);
     } on TimeoutException {
       throw const EventApiException(
@@ -143,7 +159,13 @@ class EventService {
 
     final decoded = _decodeResponse(response);
     if (response.statusCode != 201) {
-      throw EventApiException(_extractErrorMessage(decoded, response));
+      throw EventApiException(
+        _extractErrorMessage(
+          decoded,
+          response,
+          fallback: 'Gagal membuat event (HTTP ${response.statusCode}).',
+        ),
+      );
     }
     if (decoded is! Map) {
       throw const EventApiException('Format respons event tidak valid.');
@@ -153,6 +175,69 @@ class EventService {
     } on FormatException {
       throw const EventApiException('Format respons event tidak valid.');
     }
+  }
+
+  Future<EventRegistrationResult> registerForEvent(
+    String eventId, {
+    required bool join,
+  }) async {
+    final token = authTokenProvider?.call()?.trim();
+    if (token == null || token.isEmpty) {
+      throw const EventApiException(
+        'Silakan login terlebih dahulu untuk mendaftar.',
+      );
+    }
+
+    final uri = _endpoint.resolve('$eventId/registration/');
+    final response = await _sendRequest(
+      () => _client
+          .post(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Token $token',
+            },
+            body: jsonEncode({'action': join ? 'join' : 'leave'}),
+          )
+          .timeout(_timeout),
+    );
+    final decoded = _decodeResponse(response);
+    if (response.statusCode != 200) {
+      throw EventApiException(
+        _extractErrorMessage(
+          decoded,
+          response,
+          fallback:
+              'Gagal memperbarui pendaftaran event (HTTP ${response.statusCode}).',
+        ),
+        attendeeCount: decoded is Map && decoded['attendee_count'] is num
+            ? (decoded['attendee_count'] as num).toInt()
+            : null,
+        isAttending: decoded is Map && decoded['is_attending'] is bool
+            ? decoded['is_attending'] as bool
+            : null,
+        isFull: decoded is Map && decoded['is_full'] is bool
+            ? decoded['is_full'] as bool
+            : null,
+      );
+    }
+    if (decoded is! Map ||
+        decoded['is_attending'] is! bool ||
+        decoded['attendee_count'] is! num ||
+        decoded['is_full'] is! bool) {
+      throw const EventApiException(
+        'Format respons pendaftaran event tidak valid.',
+      );
+    }
+    return EventRegistrationResult(
+      isAttending: decoded['is_attending'] as bool,
+      attendeeCount: (decoded['attendee_count'] as num).toInt(),
+      isFull: decoded['is_full'] as bool,
+      message: decoded['message'] is String
+          ? decoded['message'] as String
+          : 'Status pendaftaran event diperbarui.',
+    );
   }
 
   Future<http.Response> _sendRequest(
@@ -183,7 +268,11 @@ class EventService {
     }
   }
 
-  String _extractErrorMessage(dynamic decoded, http.Response response) {
+  String _extractErrorMessage(
+    dynamic decoded,
+    http.Response response, {
+    required String fallback,
+  }) {
     if (response.statusCode == 401) {
       return 'Sesi login tidak valid. Silakan login kembali.';
     }
@@ -203,10 +292,24 @@ class EventService {
         }
       }
     }
-    return 'Gagal membuat event (HTTP ${response.statusCode}).';
+    return fallback;
   }
 
   void dispose() {
     if (_ownsClient) _client.close();
   }
+}
+
+class EventRegistrationResult {
+  const EventRegistrationResult({
+    required this.isAttending,
+    required this.attendeeCount,
+    required this.isFull,
+    required this.message,
+  });
+
+  final bool isAttending;
+  final int attendeeCount;
+  final bool isFull;
+  final String message;
 }
