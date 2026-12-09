@@ -54,8 +54,10 @@ class MarketplaceItem {
       conditionDisplay: _string(json['condition_display']).isEmpty
           ? condition
           : _string(json['condition_display']),
-      categoryId: _nullableString(json['category']),
-      categoryName: _string(json['category_name']),
+      categoryId: _nestedCategoryId(json['category']),
+      categoryName: _string(json['category_name']).isNotEmpty
+          ? _string(json['category_name'])
+          : _nestedCategoryName(json['category']),
       sellerUsername: _string(json['seller_username']),
       imageUrl: _resolveImageUrl(
         json['image_url'] ?? json['image'],
@@ -191,6 +193,19 @@ String? _nullableString(dynamic value) {
   if (value == null) return null;
   final result = _string(value);
   return result.isEmpty ? null : result;
+}
+
+String? _nestedCategoryId(dynamic category) {
+  if (category is Map) {
+    final id = category['id'] ?? category['pk'];
+    return id == null ? null : _nullableString(id);
+  }
+  return _nullableString(category);
+}
+
+String _nestedCategoryName(dynamic category) {
+  if (category is! Map) return '';
+  return _string(category['name'] ?? category['category_name']);
 }
 
 String? _resolveImageUrl(dynamic value, {Uri? baseUri}) {

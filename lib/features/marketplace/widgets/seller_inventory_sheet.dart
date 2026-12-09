@@ -432,6 +432,7 @@ class _MarketplaceItemFormSheetState extends State<MarketplaceItemFormSheet> {
                 _SellerField(
                   label: 'Kategori',
                   child: DropdownButtonFormField<String>(
+                    key: const ValueKey('seller-item-category'),
                     initialValue: _selectedCategoryId,
                     decoration: _decoration(c, 'Pilih kategori'),
                     items: [

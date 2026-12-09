@@ -284,6 +284,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
             scrollDirection: Axis.horizontal,
             children: [
               _CategoryChip(
+                key: const ValueKey('marketplace-category-all'),
                 label: 'Semua',
                 selected: _selectedCategoryId == null,
                 onTap: () {
@@ -297,6 +298,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
               for (final category in categories) ...[
                 const SizedBox(width: 8),
                 _CategoryChip(
+                  key: ValueKey('marketplace-category-${category.id}'),
                   label: category.name,
                   selected: _selectedCategoryId == category.id,
                   onTap: () {
@@ -674,6 +676,7 @@ class _MarketplaceBanner extends StatelessWidget {
 
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
