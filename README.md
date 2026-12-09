@@ -24,6 +24,8 @@ Selain berfungsi sebagai *marketplace* jual-beli barang *preloved*, Thrift.io ju
 
 - **Backend Django / Web PTS (PWS):** https://luthfi-ahmad51-thriftio.pws.cs.ui.ac.id/
 - **Repository Backend Django (PTS):** https://github.com/Kelompok-8-PBP-Kelas-F/pbp-kel-8
+- **Video Demo Aplikasi:** [Demo-Thriftio.mp4 (Google Drive)](https://drive.google.com/file/d/1G7ERXb_xEPpa7DbXOXQoqCdT7Fsyxxs0/view?usp=drivesdk)
+- **Tautan Unduh Aplikasi (Bitrise):** [Install Thrift.io (Android)](https://app.bitrise.io/app/86e5a312-893d-4547-94cd-131708585e9c/installable-artifacts/387656f8a73bee58/public-install-page/a3d98e43631c348c9180dbc9b26d217b)
 - **Desain UI/UX Mobile App (Figma):** [Thrift.io — Mobile App Screens](https://www.figma.com/design/H6BsfK1mgTE7RZRbtNPSYi/Thrift.io?node-id=498-107)
 
 ---
@@ -59,9 +61,9 @@ Akun berikut sudah terdaftar pada backend PWS (`https://luthfi-ahmad51-thriftio.
 
 | Username | Email | Password | Peran |
 | :--- | :--- | :--- | :--- |
-| `bubur` | `bubur@gmail.com` | `Password123!` | Registered User |
-| `farhan` | `farhan@gmail.com` | `Password123!` | Registered User |
-| `luthfi` | `luthfi@gmail.com` | `Password123!` | Registered User |
+| `demo_arya` | `demo_arya@gmail.com` | `Password123!` | Registered User |
+| `demo_bima` | `demo_bima@gmail.com` | `Password123!` | Registered User |
+| `demo_citra` | `demo_citra@gmail.com` | `Password123!` | Registered User |
 
 > **Catatan:** Untuk pengujian peran **Guest**, klik *"Jelajahi sebagai Tamu"* pada halaman *Onboarding*. Untuk pengujian peran **Admin / Superuser**, gunakan akun superuser yang dibuat melalui Django `createsuperuser` / panel `/admin/` pada backend PWS.
 
