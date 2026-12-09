@@ -19,6 +19,9 @@ abstract final class ApiConfig {
   static String get registerEndpoint => '$baseUrl/api/v1/auth/register/';
   static String get meEndpoint => '$baseUrl/api/v1/auth/me/';
   static String get logoutEndpoint => '$baseUrl/api/v1/auth/logout/';
+  static String get profileEndpoint => '$baseUrl/api/v1/profile/';
+  static String userProfileEndpoint(String username) =>
+      '$baseUrl/api/v1/profile/${Uri.encodeComponent(username)}/';
   static String get marketplaceItemsEndpoint =>
       '$baseUrl/api/v1/marketplace/items/';
   static String get marketplaceCategoriesEndpoint =>
