@@ -149,8 +149,14 @@ void main() {
           expect(request.url.path, '/api/v1/marketplace/wishlist/');
           return http.Response(
             jsonEncode({
-              'results': [
-                {'item': itemJson},
+              'count': 1,
+              'items': [
+                {
+                  'id': 'wishlist-entry-1',
+                  'item': itemJson['id'],
+                  'item_detail': itemJson,
+                  'created_at': '2026-12-07T13:00:00+07:00',
+                },
               ],
             }),
             200,
