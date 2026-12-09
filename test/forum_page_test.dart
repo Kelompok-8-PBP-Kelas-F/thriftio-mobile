@@ -526,4 +526,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('34 suka'), findsOneWidget);
   });
+
+  testWidgets('ForumPage mendukung pencarian judul, @penulis, dan reset', (
+    tester,
+  ) async {
+    final requestedQueries = <String?>[];
+    final mockClient = MockClient((request) async {
+      final q = request.url.queryParameters['q'];
+      requestedQueries.add(q);
+
+      var filtered = samplePostsJson;
+      if (q != null && q.trim().isNotEmpty) {
+        final lower = q.trim().toLowerCase();
+        filtered = samplePostsJson.where((item) {
+          final title = (item['title'] as String).toLowerCase();
+          final author = (item['author_username'] as String).toLowerCase();
+          if (lower.startsWith('@')) {
+            return author.contains(lower.substring(1));
+          }
+          return title.contains(lower) || author.contains(lower);
+        }).toList();
+      }
+
+      return http.Response(
+        jsonEncode(filtered),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+
+    final service = ForumService(client: mockClient);
+    await tester.pumpWidget(buildTestApp(service));
+    await tester.pumpAndSettle();
+
+    // Search by title keyword
+    await tester.enterText(find.byType(TextField), 'denim');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(requestedQueries.last, 'denim');
+    expect(
+      find.text('Cara merawat jaket denim vintage agar tidak cepat pudar?'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('OOTD Kuliah Full Thrift di Bawah Rp 250rb!'),
+      findsNothing,
+    );
+
+    // Search with no match shows empty state + Reset Pencarian
+    await tester.enterText(find.byType(TextField), 'tidakada123');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Diskusi tidak ditemukan'), findsOneWidget);
+    expect(find.text('Reset Pencarian'), findsOneWidget);
+
+    await tester.tap(find.text('Reset Pencarian'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('OOTD Kuliah Full Thrift di Bawah Rp 250rb!'),
+      findsOneWidget,
+    );
+  });
 }

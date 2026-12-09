@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:thriftio_mobile/app/theme.dart';
 import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
@@ -20,8 +22,11 @@ class ForumPage extends StatefulWidget {
 class _ForumPageState extends State<ForumPage> {
   late final ForumService _service;
   late final bool _ownsService;
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
 
   ForumCategoryFilter _selectedCategory = ForumCategoryFilter.all;
+  String _searchQuery = '';
   List<ForumPost> _posts = const [];
   bool _isLoading = true;
   String? _errorMessage;
@@ -45,20 +50,25 @@ class _ForumPageState extends State<ForumPage> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     if (_ownsService) {
       _service.dispose();
     }
     super.dispose();
   }
 
-  Future<void> _loadPosts() async {
+  Future<void> _loadPosts({String? query}) async {
+    final effectiveQuery = (query ?? _searchQuery).trim();
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final posts = await _service.fetchPosts();
+      final posts = await _service.fetchPosts(
+        query: effectiveQuery.isEmpty ? null : effectiveQuery,
+      );
       if (!mounted) return;
       setState(() {
         _posts = posts;
@@ -75,11 +85,45 @@ class _ForumPageState extends State<ForumPage> {
     }
   }
 
+  void _onSearchChanged(String value) {
+    setState(() => _searchQuery = value);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      _loadPosts(query: value);
+    });
+  }
+
+  void _onSearchSubmitted(String value) {
+    _searchDebounce?.cancel();
+    setState(() => _searchQuery = value);
+    _loadPosts(query: value);
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+    _loadPosts(query: '');
+  }
+
   List<ForumPost> get _filteredPosts {
     final code = _selectedCategory.categoryCode;
-    if (code == null) return _posts;
+    final trimmedQuery = _searchQuery.trim().toLowerCase();
+
     return _posts
-        .where((post) => post.categoryCode == code)
+        .where((post) {
+          if (code != null && post.categoryCode != code) return false;
+          if (trimmedQuery.isEmpty) return true;
+          if (trimmedQuery.startsWith('@')) {
+            final authorQuery = trimmedQuery.substring(1);
+            return post.authorUsername.toLowerCase().contains(authorQuery);
+          }
+          return post.title.toLowerCase().contains(trimmedQuery) ||
+              post.content.toLowerCase().contains(trimmedQuery) ||
+              post.categoryCode.toLowerCase().contains(trimmedQuery) ||
+              post.authorUsername.toLowerCase().contains(trimmedQuery);
+        })
         .toList(growable: false);
   }
 
@@ -238,6 +282,16 @@ class _ForumPageState extends State<ForumPage> {
       children: [
         Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: _ForumSearchBar(
+                controller: _searchController,
+                hasQuery: _searchQuery.trim().isNotEmpty,
+                onChanged: _onSearchChanged,
+                onSubmitted: _onSearchSubmitted,
+                onClear: _clearSearch,
+              ),
+            ),
             _CategoryChipsBar(
               selected: _selectedCategory,
               onSelected: (filter) =>
@@ -309,6 +363,7 @@ class _ForumPageState extends State<ForumPage> {
 
     final posts = _filteredPosts;
     if (posts.isEmpty) {
+      final hasQuery = _searchQuery.trim().isNotEmpty;
       return RefreshIndicator(
         onRefresh: _loadPosts,
         color: c.hero,
@@ -321,7 +376,7 @@ class _ForumPageState extends State<ForumPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Belum ada diskusi',
+                    hasQuery ? 'Diskusi tidak ditemukan' : 'Belum ada diskusi',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -330,11 +385,23 @@ class _ForumPageState extends State<ForumPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _selectedCategory == ForumCategoryFilter.all
-                        ? 'Thread forum dari komunitas akan muncul di sini.'
-                        : 'Belum ada thread pada kategori ${_selectedCategory.label}.',
+                    hasQuery
+                        ? 'Tidak ada thread yang cocok dengan "${_searchQuery.trim()}".'
+                        : (_selectedCategory == ForumCategoryFilter.all
+                              ? 'Thread forum dari komunitas akan muncul di sini.'
+                              : 'Belum ada thread pada kategori ${_selectedCategory.label}.'),
                     style: TextStyle(fontSize: 12.5, color: c.textSecondary),
                   ),
+                  if (hasQuery) ...[
+                    const SizedBox(height: 12),
+                    NeoButton(
+                      label: 'Reset Pencarian',
+                      icon: Icons.close_rounded,
+                      variant: NeoButtonVariant.outline,
+                      compact: true,
+                      onPressed: _clearSearch,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -362,6 +429,74 @@ class _ForumPageState extends State<ForumPage> {
             onDelete: canManage ? () => _confirmAndDelete(post) : null,
           );
         },
+      ),
+    );
+  }
+}
+
+class _ForumSearchBar extends StatelessWidget {
+  const _ForumSearchBar({
+    required this.controller,
+    required this.hasQuery,
+    required this.onChanged,
+    required this.onSubmitted,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final bool hasQuery;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.thriftColors;
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: c.border, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.search_rounded, size: 19, color: c.textSecondary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              onSubmitted: onSubmitted,
+              textInputAction: TextInputAction.search,
+              style: TextStyle(fontSize: 13, color: c.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'Cari judul, kategori, atau @penulis...',
+                hintStyle: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                border: InputBorder.none,
+                isDense: true,
+              ),
+            ),
+          ),
+          if (hasQuery)
+            Tooltip(
+              message: 'Hapus Pencarian',
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onClear,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: c.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
