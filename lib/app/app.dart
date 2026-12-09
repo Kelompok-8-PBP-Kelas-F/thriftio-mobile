@@ -10,6 +10,7 @@ import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
 import 'package:thriftio_mobile/features/event/services/event_service.dart';
 import 'package:thriftio_mobile/features/marketplace/services/marketplace_service.dart';
 import 'package:thriftio_mobile/features/profile/pages/profile_page.dart';
+import 'package:thriftio_mobile/features/profile/services/profile_service.dart';
 
 class ThriftioApp extends StatefulWidget {
   const ThriftioApp({
@@ -17,12 +18,14 @@ class ThriftioApp extends StatefulWidget {
     this.authController,
     this.marketplaceService,
     this.eventService,
+    this.profileService,
     this.initialRoute,
   });
 
   final AuthController? authController;
   final MarketplaceService? marketplaceService;
   final EventService? eventService;
+  final ProfileService? profileService;
   final String? initialRoute;
 
   @override
@@ -68,7 +71,10 @@ class _ThriftioAppState extends State<ThriftioApp> {
                 ),
                 AppRoutes.login: (_) => const LoginPage(),
                 AppRoutes.register: (_) => const RegisterPage(),
-                AppRoutes.profile: (_) => const ProfilePage(),
+                AppRoutes.profile: (_) => ProfilePage(
+                  profileService: widget.profileService,
+                  marketplaceService: widget.marketplaceService,
+                ),
               },
             );
           },
