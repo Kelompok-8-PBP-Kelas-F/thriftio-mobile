@@ -92,6 +92,51 @@ void main() {
     expect(find.text('Vintage Jacket'), findsOneWidget);
   });
 
+  testWidgets('marketplace can filter items by category', (tester) async {
+    var categoryFilter = '';
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/v1/marketplace/categories/') {
+        return http.Response(
+          jsonEncode([
+            {'id': 1, 'name': 'Jacket'},
+            {'id': 2, 'name': 'Outerwear'},
+          ]),
+          200,
+        );
+      }
+      if (request.url.path == '/api/v1/marketplace/items/') {
+        categoryFilter =
+            request.url.queryParameters['category'] ?? categoryFilter;
+        return http.Response(
+          jsonEncode({
+            'count': 1,
+            'next': null,
+            'results': [itemJson],
+          }),
+          200,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    await tester.pumpWidget(
+      ThriftioApp(
+        initialRoute: AppRoutes.home,
+        marketplaceService: MarketplaceService(
+          client: client,
+          baseUrl: 'https://example.test',
+        ),
+      ),
+    );
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Pasar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('marketplace-category-1')));
+    await tester.pumpAndSettle();
+
+    expect(categoryFilter, '1');
+  });
+
   testWidgets('wishlist requires login before sending wishlist requests', (
     tester,
   ) async {

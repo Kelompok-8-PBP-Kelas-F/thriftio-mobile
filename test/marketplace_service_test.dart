@@ -120,6 +120,25 @@ void main() {
     service.dispose();
   });
 
+  test('fetchItem parses nested category objects', () async {
+    final nestedItem = Map<String, dynamic>.from(itemJson)
+      ..['category'] = {'id': 2, 'name': 'Outerwear'}
+      ..remove('category_name');
+    final client = MockClient(
+      (_) async => http.Response(jsonEncode(nestedItem), 200),
+    );
+    final service = MarketplaceService(
+      client: client,
+      baseUrl: 'https://example.test',
+    );
+
+    final item = await service.fetchItem(itemJson['id']! as String);
+
+    expect(item.categoryId, '2');
+    expect(item.categoryName, 'Outerwear');
+    service.dispose();
+  });
+
   test(
     'wishlist methods use token authentication and item identifiers',
     () async {
