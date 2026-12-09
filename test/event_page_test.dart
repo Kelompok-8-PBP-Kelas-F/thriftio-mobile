@@ -9,6 +9,8 @@ import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:thriftio_mobile/app/app.dart';
 import 'package:thriftio_mobile/app/routes.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_service.dart';
 import 'package:thriftio_mobile/features/event/services/event_service.dart';
 
 import 'helpers/fake_geolocator_platform.dart';
@@ -167,8 +169,11 @@ void main() {
 
     expect(find.text('Diselenggarakan oleh Depok Thrift'), findsOneWidget);
     expect(find.text('Deskripsi & Aturan Acara'), findsOneWidget);
-    expect(find.text('Daftar Event Sekarang'), findsOneWidget);
+    expect(find.text('Masuk untuk mendaftar'), findsOneWidget);
     expect(find.textContaining('Bawa totebag sendiri.'), findsOneWidget);
+    await tester.tap(find.text('Masuk untuk mendaftar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk ke Thrift.io'), findsOneWidget);
     eventService.dispose();
   });
 
@@ -194,5 +199,92 @@ void main() {
       findsOneWidget,
     );
     eventService.dispose();
+  });
+
+  testWidgets('pengguna login dapat mendaftar dan membatalkan event', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    useFakeGeolocator();
+    final authController = AuthController(
+      service: AuthService(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'token': 'registration-token',
+              'user': {
+                'id': 42,
+                'username': 'event-attendee',
+                'email': 'attendee@example.test',
+              },
+            }),
+            200,
+          ),
+        ),
+      ),
+    );
+    await authController.login(
+      username: 'event-attendee',
+      password: 'password',
+    );
+    final registrationActions = <String>[];
+    final eventService = EventService(
+      client: MockClient((request) async {
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({'count': eventItems.length, 'events': eventItems}),
+            200,
+          );
+        }
+        expect(request.headers['Authorization'], 'Token registration-token');
+        final action =
+            (jsonDecode(request.body) as Map<String, dynamic>)['action']
+                as String;
+        registrationActions.add(action);
+        final isAttending = action == 'join';
+        return http.Response(
+          jsonEncode({
+            'message': isAttending
+                ? 'Kamu berhasil terdaftar pada event ini.'
+                : 'Pendaftaran event berhasil dibatalkan.',
+            'is_attending': isAttending,
+            'attendee_count': isAttending ? 39 : 38,
+            'is_full': false,
+          }),
+          200,
+        );
+      }),
+      baseUrl: 'https://example.test',
+      authTokenProvider: () => authController.token,
+    );
+    await tester.pumpWidget(
+      ThriftioApp(
+        initialRoute: AppRoutes.home,
+        authController: authController,
+        eventService: eventService,
+      ),
+    );
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Event'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bazar Preloved Depok'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Daftar Event Sekarang'));
+    await tester.pumpAndSettle();
+    expect(find.text('Batalkan pendaftaran'), findsOneWidget);
+    expect(find.text('Kuota Peserta: 39 / 50 terdaftar'), findsOneWidget);
+
+    ScaffoldMessenger.of(tester.element(find.text('Batalkan pendaftaran')))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batalkan pendaftaran'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daftar Event Sekarang'), findsOneWidget);
+    expect(registrationActions, ['join', 'leave']);
+    eventService.dispose();
+    authController.dispose();
   });
 }

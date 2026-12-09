@@ -1,15 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:thriftio_mobile/app/routes.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
 import 'package:thriftio_mobile/features/event/models/event.dart';
+import 'package:thriftio_mobile/features/event/services/event_service.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
 
-class EventDetailPage extends StatelessWidget {
-  const EventDetailPage({super.key, required this.event, this.userLocation});
+class EventDetailPage extends StatefulWidget {
+  const EventDetailPage({
+    super.key,
+    required this.event,
+    required this.service,
+    this.onRegistrationChanged,
+    this.userLocation,
+  });
 
   final Event event;
+  final EventService service;
+  final ValueChanged<EventRegistrationResult>? onRegistrationChanged;
   final LatLng? userLocation;
+
+  @override
+  State<EventDetailPage> createState() => _EventDetailPageState();
+}
+
+class _EventDetailPageState extends State<EventDetailPage> {
+  late bool _isAttending;
+  late int _attendeeCount;
+  bool _isSubmitting = false;
+
+  Event get event => widget.event;
+
+  @override
+  void initState() {
+    super.initState();
+    _isAttending = event.isAttending;
+    _attendeeCount = event.attendeeCount;
+  }
 
   static const _weekdays = [
     'Senin',
@@ -51,12 +80,12 @@ class EventDetailPage extends StatelessWidget {
   }
 
   String get _distanceLabel {
-    if (!event.hasCoordinates || userLocation == null) {
+    if (!event.hasCoordinates || widget.userLocation == null) {
       return 'Jarak tidak tersedia';
     }
     final distance = const Distance().as(
       LengthUnit.Kilometer,
-      userLocation!,
+      widget.userLocation!,
       LatLng(event.latitude!, event.longitude!),
     );
     return '${distance.toStringAsFixed(1)} km darimu';
@@ -75,23 +104,60 @@ class EventDetailPage extends StatelessWidget {
       ..showSnackBar(const SnackBar(content: Text('Detail event disalin.')));
   }
 
-  void _showRegistrationMessage(BuildContext context) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Pendaftaran event melalui aplikasi belum tersedia.'),
-        ),
+  bool get _isFull =>
+      event.maxAttendees != null &&
+      _attendeeCount >= event.maxAttendees! &&
+      !_isAttending;
+
+  Future<void> _handleRegistration() async {
+    final auth = AuthScope.maybeOf(context);
+    if (auth?.isAuthenticated != true) {
+      Navigator.of(context).pushNamed(AppRoutes.login);
+      return;
+    }
+    if (_isFull || _isSubmitting) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      final result = await widget.service.registerForEvent(
+        event.id,
+        join: !_isAttending,
       );
+      if (!mounted) return;
+      setState(() {
+        _isAttending = result.isAttending;
+        _attendeeCount = result.attendeeCount;
+        _isSubmitting = false;
+      });
+      widget.onRegistrationChanged?.call(result);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result.message)));
+    } on EventApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (error.attendeeCount != null) {
+          _attendeeCount = error.attendeeCount!;
+        }
+        if (error.isAttending != null) {
+          _isAttending = error.isAttending!;
+        }
+        _isSubmitting = false;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.thriftColors;
+    final auth = AuthScope.maybeOf(context);
     final maxAttendees = event.maxAttendees;
     final attendeeProgress = maxAttendees == null || maxAttendees == 0
         ? null
-        : (event.attendeeCount / maxAttendees).clamp(0.0, 1.0);
+        : (_attendeeCount / maxAttendees).clamp(0.0, 1.0);
 
     return Scaffold(
       backgroundColor: c.canvas,
@@ -149,8 +215,8 @@ class EventDetailPage extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   maxAttendees == null
-                                      ? 'Peserta: ${event.attendeeCount} terdaftar'
-                                      : 'Kuota Peserta: ${event.attendeeCount} / '
+                                      ? 'Peserta: $_attendeeCount terdaftar'
+                                      : 'Kuota Peserta: $_attendeeCount / '
                                             '$maxAttendees terdaftar',
                                   style: TextStyle(
                                     color: c.textPrimary,
@@ -228,8 +294,21 @@ class EventDetailPage extends StatelessWidget {
               child: SizedBox(
                 width: double.infinity,
                 child: NeoButton(
-                  label: 'Daftar Event Sekarang',
-                  onPressed: () => _showRegistrationMessage(context),
+                  label: _isSubmitting
+                      ? 'Memproses...'
+                      : _isAttending
+                      ? 'Batalkan pendaftaran'
+                      : _isFull
+                      ? 'Kuota sudah penuh'
+                      : auth?.isAuthenticated == true
+                      ? 'Daftar Event Sekarang'
+                      : 'Masuk untuk mendaftar',
+                  variant: _isAttending
+                      ? NeoButtonVariant.outline
+                      : NeoButtonVariant.primary,
+                  onPressed: _isSubmitting || _isFull
+                      ? null
+                      : _handleRegistration,
                 ),
               ),
             ),

@@ -87,8 +87,26 @@ class _EventPageState extends State<EventPage> {
   void _openEventDetails(Event event) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            EventDetailPage(event: event, userLocation: _userLocation),
+        builder: (_) => EventDetailPage(
+          event: event,
+          service: _service,
+          onRegistrationChanged: (result) {
+            if (!mounted) return;
+            setState(() {
+              _events = [
+                for (final item in _events)
+                  if (item.id == event.id)
+                    item.copyWith(
+                      attendeeCount: result.attendeeCount,
+                      isAttending: result.isAttending,
+                    )
+                  else
+                    item,
+              ];
+            });
+          },
+          userLocation: _userLocation,
+        ),
       ),
     );
   }
