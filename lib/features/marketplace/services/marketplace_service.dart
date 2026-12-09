@@ -248,7 +248,7 @@ class MarketplaceService {
               throw const FormatException('Invalid wishlist item.');
             }
             final entry = Map<String, dynamic>.from(rawEntry);
-            final nestedItem = entry['item'];
+            final nestedItem = entry['item_detail'] ?? entry['item'];
             final item = nestedItem is Map
                 ? Map<String, dynamic>.from(nestedItem)
                 : entry;
