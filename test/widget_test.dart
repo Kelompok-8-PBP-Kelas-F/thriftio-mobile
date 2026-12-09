@@ -6,16 +6,23 @@ import 'package:thriftio_mobile/app/routes.dart';
 import 'helpers/fake_geolocator_platform.dart';
 
 void main() {
-  testWidgets('landing page Beranda tampil dengan konten placeholder', (
+  testWidgets('landing page Beranda tampil dengan semua bagian utama', (
     tester,
   ) async {
     await tester.pumpWidget(
       const ThriftioApp(initialRoute: AppRoutes.home),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('Thrift.io'), findsWidgets);
     expect(find.text('Pilihan & New Arrivals'), findsOneWidget);
-    expect(find.text('Trucker Jacket Denim'), findsOneWidget);
+    expect(find.text('Bazar Thrift Terdekat'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Outfit Builder Studio'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Outfit Builder Studio'), findsOneWidget);
   });
 
   testWidgets('toggle dark mode berpindah antara Mode Gelap dan Mode Terang', (
