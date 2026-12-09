@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 class Event {
   const Event({
     required this.id,
@@ -77,6 +79,79 @@ class Event {
       latitude: latitude,
       longitude: longitude,
     );
+  }
+}
+
+class EventCreateInput {
+  const EventCreateInput({
+    required this.name,
+    required this.category,
+    required this.description,
+    required this.rules,
+    required this.preparationNotes,
+    required this.date,
+    required this.time,
+    required this.endTime,
+    required this.location,
+    required this.registrationFee,
+    required this.maxAttendees,
+    this.coverImageBytes,
+    this.coverImageName,
+  });
+
+  final String name;
+  final String category;
+  final String description;
+  final String rules;
+  final String preparationNotes;
+  final DateTime date;
+  final String time;
+  final String? endTime;
+  final String location;
+  final String registrationFee;
+  final String? maxAttendees;
+  final Uint8List? coverImageBytes;
+  final String? coverImageName;
+
+  String get formattedDate =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  Map<String, String> toFields() {
+    final fields = <String, String>{
+      'name': name.trim(),
+      'category': category,
+      'description': description.trim(),
+      'rules': rules.trim(),
+      'preparation_notes': preparationNotes.trim(),
+      'date': formattedDate,
+      'time': time,
+      'location': location.trim(),
+      'registration_fee': registrationFee,
+    };
+    final endTime = this.endTime;
+    if (endTime != null) fields['end_time'] = endTime;
+    final maxAttendees = this.maxAttendees;
+    if (maxAttendees != null) fields['max_attendees'] = maxAttendees;
+    return fields;
+  }
+
+  Map<String, Object?> toJson() {
+    final maxAttendees = this.maxAttendees;
+    return {
+      'name': name.trim(),
+      'category': category,
+      'description': description.trim(),
+      'rules': rules.trim(),
+      'preparation_notes': preparationNotes.trim(),
+      'date': formattedDate,
+      'time': time,
+      'end_time': endTime,
+      'location': location.trim(),
+      'registration_fee': registrationFee,
+      'max_attendees': maxAttendees == null ? null : int.tryParse(maxAttendees),
+    };
   }
 }
 

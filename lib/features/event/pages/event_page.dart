@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:thriftio_mobile/app/theme.dart';
+import 'package:thriftio_mobile/features/auth/services/auth_controller.dart';
 import 'package:thriftio_mobile/features/event/models/event.dart';
 import 'package:thriftio_mobile/features/event/pages/event_detail_page.dart';
+import 'package:thriftio_mobile/features/event/pages/event_form_page.dart';
 import 'package:thriftio_mobile/features/event/services/event_service.dart';
 import 'package:thriftio_mobile/features/event/widgets/event_map.dart';
 import 'package:thriftio_mobile/shared/widgets/neo_widgets.dart';
@@ -30,7 +32,16 @@ class _EventPageState extends State<EventPage> {
   @override
   void initState() {
     super.initState();
-    _service = widget.service ?? EventService();
+    _service =
+        widget.service ??
+        EventService(
+          authTokenProvider: () => mounted
+              ? context
+                    .getInheritedWidgetOfExactType<AuthScope>()
+                    ?.notifier
+                    ?.token
+              : null,
+        );
     _ownsService = widget.service == null;
     if (widget.isActive) _loadEvents();
   }
@@ -82,9 +93,29 @@ class _EventPageState extends State<EventPage> {
     );
   }
 
+  Future<void> _openCreateForm() async {
+    final created = await Navigator.of(context).push<Event>(
+      MaterialPageRoute(
+        builder: (_) => EventFormPage(service: _service),
+      ),
+    );
+    if (created == null || !mounted) return;
+    setState(() {
+      _events = [..._events, created]
+        ..sort((first, second) {
+          final byDate = first.date.compareTo(second.date);
+          return byDate != 0 ? byDate : first.time.compareTo(second.time);
+        });
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Event berhasil dibuat.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.thriftColors;
+    final auth = AuthScope.maybeOf(context);
     final eventCards = <Widget>[];
     var mapNumber = 0;
     for (final event in _events) {
@@ -100,58 +131,77 @@ class _EventPageState extends State<EventPage> {
 
     return Scaffold(
       appBar: const ThriftioAppBar(title: 'Event Terdekat'),
-      body: ColoredBox(
-        color: c.canvas,
-        child: RefreshIndicator(
-          color: c.accent,
-          onRefresh: _loadEvents,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            children: [
-              EventMap(
-                events: _events,
-                isActive: widget.isActive,
-                onEventSelected: _openEventDetails,
-                onUserLocationChanged: (location) {
-                  if (mounted) setState(() => _userLocation = location);
-                },
-              ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: Stack(
+        children: [
+          ColoredBox(
+            color: c.canvas,
+            child: RefreshIndicator(
+              color: c.accent,
+              onRefresh: _loadEvents,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
                 children: [
-                  Text(
-                    'Daftar event',
-                    style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  EventMap(
+                    events: _events,
+                    isActive: widget.isActive,
+                    onEventSelected: _openEventDetails,
+                    onUserLocationChanged: (location) {
+                      if (mounted) setState(() => _userLocation = location);
+                    },
                   ),
-                  if (!_isLoading && _errorMessage == null)
-                    Text(
-                      '${_events.length} event',
-                      style: TextStyle(
-                        color: c.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Daftar event',
+                        style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
+                      if (!_isLoading && _errorMessage == null)
+                        Text(
+                          '${_events.length} event',
+                          style: TextStyle(
+                            color: c.textSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (_isLoading && _events.isEmpty)
+                    const _EventLoadingState()
+                  else if (_errorMessage != null && _events.isEmpty)
+                    _EventErrorState(
+                      message: _errorMessage!,
+                      onRetry: _loadEvents,
+                    )
+                  else if (_events.isEmpty)
+                    const _EventEmptyState()
+                  else
+                    ...eventCards,
                 ],
               ),
-              const SizedBox(height: 10),
-              if (_isLoading && _events.isEmpty)
-                const _EventLoadingState()
-              else if (_errorMessage != null && _events.isEmpty)
-                _EventErrorState(message: _errorMessage!, onRetry: _loadEvents)
-              else if (_events.isEmpty)
-                const _EventEmptyState()
-              else
-                ...eventCards,
-            ],
+            ),
           ),
-        ),
+          if (auth?.isAuthenticated ?? false)
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: NeoButton(
+                label: 'Tambah Event',
+                icon: Icons.add_rounded,
+                variant: NeoButtonVariant.primary,
+                compact: true,
+                onPressed: _openCreateForm,
+              ),
+            ),
+        ],
       ),
     );
   }
