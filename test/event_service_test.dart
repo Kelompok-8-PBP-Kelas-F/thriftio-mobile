@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:thriftio_mobile/features/event/models/event.dart';
 import 'package:thriftio_mobile/features/event/services/event_service.dart';
 
 void main() {
@@ -97,6 +98,81 @@ void main() {
           (error) => error.message,
           'message',
           'Event service unavailable',
+        ),
+      ),
+    );
+    service.dispose();
+  });
+
+  test(
+    'createEvent sends authenticated event data and parses the response',
+    () async {
+      final client = MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/v1/events/');
+        expect(request.headers['Authorization'], 'Token session-token');
+        expect(request.headers['Content-Type'], contains('application/json'));
+        final body = jsonDecode(request.body);
+        expect(body['name'], 'Bazar Preloved Depok');
+        expect(body['description'], 'Bazar pakaian preloved.');
+        expect(body['rules'], 'Datang tepat waktu.');
+        expect(body['date'], '2026-10-03');
+        expect(body['max_attendees'], 50);
+        return http.Response(jsonEncode(eventJson), 201);
+      });
+      final service = EventService(
+        client: client,
+        baseUrl: 'https://example.test',
+        authTokenProvider: () => 'session-token',
+      );
+      final input = EventCreateInput(
+        name: 'Bazar Preloved Depok',
+        category: 'Thrift/Bazaar',
+        description: 'Bazar pakaian preloved.',
+        rules: 'Datang tepat waktu.',
+        preparationNotes: 'Bawa totebag.',
+        date: DateTime(2026, 10, 3),
+        time: '09:00',
+        endTime: '17:00',
+        location: 'Margo City Courtyard',
+        registrationFee: '0',
+        maxAttendees: '50',
+      );
+
+      final created = await service.createEvent(input);
+
+      expect(created.name, 'Bazar Preloved Depok');
+      expect(created.organizerName, 'Depok Thrift');
+      service.dispose();
+    },
+  );
+
+  test('createEvent requires an authenticated user', () async {
+    final service = EventService(
+      client: MockClient((_) async => http.Response('{}', 201)),
+    );
+
+    await expectLater(
+      service.createEvent(
+        EventCreateInput(
+          name: 'Test',
+          category: 'Swap',
+          description: 'Test',
+          rules: '',
+          preparationNotes: '',
+          date: DateTime(2026, 10, 3),
+          time: '09:00',
+          endTime: null,
+          location: 'Depok',
+          registrationFee: '0',
+          maxAttendees: null,
+        ),
+      ),
+      throwsA(
+        isA<EventApiException>().having(
+          (error) => error.message,
+          'message',
+          'Silakan login terlebih dahulu untuk membuat event.',
         ),
       ),
     );
